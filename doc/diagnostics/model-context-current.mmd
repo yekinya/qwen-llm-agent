@@ -1,0 +1,134 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    curve: linear
+    nodeSpacing: 22
+    rankSpacing: 34
+    wrappingWidth: 340
+    subGraphTitleMargin:
+      top: 10
+      bottom: 14
+  themeVariables:
+    fontFamily: 'Apple SD Gothic Neo, Noto Sans KR, sans-serif'
+    fontSize: 17px
+    lineColor: '#526475'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f8fafc'
+    clusterBorder: '#94a3b8'
+    titleColor: '#193047'
+---
+flowchart TB
+  accTitle: Qwen 요청의 전체 실행 경로 — CLI, 컨텍스트 압축, Splash, 병렬 에이전트
+  accDescr: 메인은 각 모델 요청 직전 입력 예산을 확인한다. 앞부분 요약과 주 추론은 두 Splash 슬롯을 공유한다. 메인은 작업 그래프를 만든다. 각 워커는 독립 이력으로 실행하고 재위임할 수 있다. 루트는 모든 단계의 상태 변경을 수신하고 관련 워커에게 짧은 현황을 보낸다.
+
+  subgraph CLI["메인 CLI  ·  입력과 작업 계획"]
+    direction LR
+    input["REPL.tsx<br/>onSubmit → onQueryImpl<br/>사용자 입력과 세션 이력"]
+    loop["query.ts<br/>query → queryLoop<br/>현재 스레드의 활성 문맥"]
+    plan["taskReview.ts<br/>nextAction · taskInstructions<br/>필수 단계와 허용 도구 결정"]
+    input --> loop --> plan
+  end
+
+  subgraph COMPACT["컨텍스트 압축  ·  매 모델 요청 직전, 스레드별 판정"]
+    direction TB
+    budget["autoCompact.ts · tokens.ts<br/>autoCompactIfNeeded<br/>기본 유효 입력 예산 450,000"]
+    bg["prefixJob.ts · compact.ts<br/>PrefixJobs.poll → prepareCompactSummary<br/>앞부분 UUID 고정 · Splash 배경 요약<br/>CLI당 1건 · 최대 50,000 출력 토큰"]
+    hold["prefixJob.ts · waitForJob<br/>약 99.3% · 447,000토큰<br/>다음 추론이 진행 중인 요약을 기다림"]
+    check["prefixJob.ts · compact.ts<br/>다음 호출 경계에서 후보 검증<br/>UUID 일치 · 충분한 토큰 절감"]
+    merge["compact.ts · buildPostCompactMessages<br/>요약 + 보존한 최근 원문 + 이후 새 원문<br/>도구 결과·복원 첨부물 포함"]
+    keep["query.ts · queryLoop<br/>기존 문맥으로 주 작업 진행"]
+    budget -->|90% · 405,000토큰| bg
+    budget -->|후보 없음 · 90% 미만| keep
+    bg -. 여유가 있으면 주 작업 계속 .-> keep
+    budget -->|한도 임박 · 진행 중인 후보| hold
+    budget -->|단일 슬롯 · 자동 압축 한도| sync["autoCompact.ts · compact.ts<br/>동기 압축이 끝난 뒤 주 작업 재개"]
+    bg -. 후보 준비 .-> check
+    hold --> check
+    check -->|유효| merge
+    check -->|실패·취소·절감 부족| preserve["autoCompact.ts<br/>기존 이력 보존 · 한도 도달 시 /result 안내"]
+  end
+
+  dispatch["query.ts · 요청 경로 선택<br/>coordinatorContext.ts · 오너 요청과 작업 현황<br/>deps.callModel → 계획 또는 최종 보고"]
+  adapter["claude.ts · openaiShim.ts · model-options.mjs<br/>queryModelWithStreaming → OpenAIShimMessages.create<br/>사고·출력 예산 적용 → HTTP POST"]
+
+  subgraph SPLASH["Splash 추론 서버  ·  127.0.0.1:40401  ·  메인·워커·요약이 슬롯 2개 공유"]
+    direction TB
+    subgraph HTTP["HTTP 수신과 엔진 전달"]
+      direction LR
+      http["server.py · openai.py · frontend.py<br/>do_POST → post_chat → Frontend.prepare<br/>메시지·도구 템플릿 적용과 토큰화"]
+      native["backend.py · runtime.py<br/>NativeBackend.submit → MultiplexedRuntime.submit<br/>요청 ID로 네이티브 엔진에 전달"]
+      http --> native
+    end
+    subgraph GPU["네이티브 엔진과 Metal 추론"]
+      direction LR
+      sched["Engine.cpp · Scheduler.cpp<br/>Engine.tick → Scheduler.next<br/>슬롯·배치 선택"]
+      pre["Qwen4ExpTarget.cpp<br/>addPrefill<br/>입력 문맥의 모델 상태 계산"]
+      gen["DFlashDraft.cpp · Runtime.cpp<br/>addHead → encodeVerifyCommit<br/>DFlash2 후보 → Qwen4 검증·채택"]
+      sched -->|입력 처리| pre --> gen
+      sched -->|다음 생성 배치| gen
+    end
+    emit["Engine.cpp · openai.py<br/>Engine.apply → events_.tokens → stream<br/>확정 토큰·도구 호출을 SSE로 반환"]
+    HTTP --> GPU --> emit
+  end
+
+  route["openaiShim.ts · query.ts<br/>openaiStreamToAnthropic<br/>텍스트와 도구 호출 이벤트를 구분"]
+  finalReply["REPL.tsx · query.ts<br/>onQueryEvent · 텍스트 출력<br/>후속 호출이 끝나면 턴 종료"]
+
+  subgraph TOOLS["CLI 도구 실행  ·  권한 확인 후 도구별 분기"]
+    direction LR
+    schedule["StreamingToolExecutor.ts · toolOrchestration.ts<br/>addTool 또는 runTools<br/>동시 실행 가능 여부 확인"]
+    execute["toolExecution.ts<br/>runToolUse → tool.call<br/>입력·훅·권한 검사 후 실행"]
+    schedule --> execute
+  end
+
+  subgraph AGENTS["병렬 하위 에이전트  ·  작업 그래프, 중첩 위임, 인계 확인"]
+    direction LR
+    fork["PlanWorkTool.ts → threadPlan.ts<br/>선행 인계 확인 → 우선순위 큐 → 실행 슬롯<br/>AgentTool.tsx → runAgent.ts"]
+    workerA["runAgent.ts · query.ts<br/>워커 A · runAgent → queryLoop<br/>A 이력 → 같은 Splash → 도구 실행"]
+    workerB["runAgent.ts · query.ts<br/>워커 B · runAgent → queryLoop<br/>B 이력 → 같은 Splash → 도구 실행"]
+    join["threadPlan.ts · children<br/>직속 부모 인계 기록 → 의존 작업 해제<br/>모든 자손 합류 → 메인에 요약"]
+    bus["threadPlan.ts · update / messages<br/>모든 계층의 상태 → 루트<br/>연관 주제·의존 작업에만 세부 현황 배달"]
+    child["PlanWorkTool.ts · 워커의 재위임<br/>대기 중 슬롯 반납 → 손자 실행"]
+    workerA --> child --> join
+    child -. 시작·진행·인계 .-> bus
+    workerB -. 시작·진행·인계 .-> bus
+    bus -. 다음 추론에 현황 반영 .-> workerA
+    fork --> workerA --> join
+    fork --> workerB --> join
+  end
+
+  next["query.ts · 다음 queryLoop<br/>호출 결과를 이력에 추가 → 다시 압축 판정·추론"]
+  CLI --> COMPACT -->|진행 가능한 문맥| dispatch
+  dispatch -->|모델이 판단| adapter --> SPLASH --> route
+  dispatch -. CLI가 정한 고정 도구 호출 .-> TOOLS
+  route -->|텍스트·턴 종료| finalReply
+  route -->|도구 호출| TOOLS
+  TOOLS -->|PlanWork| AGENTS --> next
+  TOOLS -->|Read · Edit · Bash 결과| next
+
+  next -. 다음 모델 요청 .-> COMPACT
+
+  classDef main fill:#eaf3ff,stroke:#4478a9,color:#123f70,stroke-width:1.5px;
+  classDef compact fill:#fff2df,stroke:#ad681c,color:#743a0b,stroke-width:1.5px;
+  classDef splash fill:#e0f4ec,stroke:#2d8065,color:#0c513c,stroke-width:1.5px;
+  classDef agent fill:#f0eafd,stroke:#7956a4,color:#512787,stroke-width:1.5px;
+  classDef warning fill:#ffebe9,stroke:#b44d42,color:#8b211b,stroke-width:2px;
+  class input,loop,plan,dispatch,adapter,route,finalReply,schedule,execute,next main;
+  class budget,bg,check,merge,keep,preserve,sync compact;
+  class hold warning;
+  class http,native,sched,pre,gen,emit splash;
+  class fork,workerA,workerB,join,child,bus agent;
+  class CLI,TOOLS main;
+  class COMPACT compact;
+  class SPLASH,HTTP,GPU splash;
+  class AGENTS agent;
+  style CLI fill:#f6faff,stroke:#4478a9,color:#123f70,stroke-width:2px
+  style COMPACT fill:#fffbf4,stroke:#ad681c,color:#743a0b,stroke-width:2px
+  style SPLASH fill:#f1faf6,stroke:#2d8065,color:#0c513c,stroke-width:3px
+  style HTTP fill:#fcfffd,stroke:#89b6a5,color:#0c513c
+  style GPU fill:#fcfffd,stroke:#89b6a5,color:#0c513c
+  style TOOLS fill:#f6faff,stroke:#4478a9,color:#123f70,stroke-width:2px
+  style AGENTS fill:#f9f6ff,stroke:#7956a4,color:#512787,stroke-width:3px

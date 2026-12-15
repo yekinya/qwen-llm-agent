@@ -1,0 +1,21 @@
+flowchart TB
+  accTitle: Splash에서 한 요청의 토큰이 생성되어 돌아오는 경로
+  http["FrontendHandler.do_POST → _serve<br/>OpenAI 호환 HTTP 요청"]
+  prepare["post_chat → Frontend.prepare<br/>메시지·도구·사고 옵션을 템플릿에 적용하고 토큰화"]
+  bridge["NativeBackend.submit → _admit → MultiplexedRuntime.submit<br/>request_id로 이진 프레임을 네이티브 엔진에 전송"]
+  sched["NativeRuntime.handle → Engine.submit<br/>Engine.tick → Scheduler.next → model.submit"]
+  pre["Prefill · Qwen4ExpTarget.addPrefill<br/>재사용 가능한 캐시 이후의 입력을 처리"]
+  draft["Decode · DFlashDraft.addLayers / addHead / addSelection<br/>이어질 토큰 후보 생성"]
+  verify["대상 Qwen4의 연산과 encodeVerifyCommit<br/>샘플링 결과로 채택할 토큰과 상태 확정"]
+  emit["Engine.apply → events_.tokens<br/>요청 ID별로 확정 토큰 전송"]
+  sse["MultiplexedRuntime._dispatch_message → openai.stream<br/>텍스트·도구 호출·종료 사유와 usage를 SSE로 반환"]
+  cli["CLI 어댑터가 이벤트를 상위 queryLoop에 전달"]
+  http --> prepare --> bridge --> sched
+  sched -->|입력을 처리할 요청| pre --> sched
+  sched -->|생성을 진행할 요청| draft --> verify --> emit
+  emit -->|다음 토큰이 필요하면 다음 배치| sched
+  emit -->|토큰이 생기는 대로| sse --> cli
+  classDef compute fill:#e8f4ee,stroke:#387353,color:#183e2a;
+  classDef pressure fill:#fff1dd,stroke:#a56a19,color:#402900;
+  class pre,draft,verify compute;
+  class sched pressure;

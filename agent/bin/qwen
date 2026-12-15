@@ -1,0 +1,34 @@
+#!/bin/bash
+set -eu
+source_path=${BASH_SOURCE[0]}
+while [[ -L $source_path ]]; do
+  link=$(readlink "$source_path")
+  case "$link" in
+    /*) source_path=$link ;;
+    *) source_path="$(dirname "$source_path")/$link" ;;
+  esac
+done
+if [[ ${1-} == diagnose ]]; then
+  shift
+  exec node "$(dirname "$source_path")/../diagnose/cli.mjs" "$@"
+fi
+if [[ ${1-} == verify ]]; then
+  shift
+  exec node "$(dirname "$source_path")/../visual/verify.mjs" "$@"
+fi
+if [[ ${1-} == manual ]]; then
+  shift
+  exec node "$(dirname "$source_path")/../defaults/manuals/cli.mjs" "$@"
+fi
+if [[ ${1-} == engine ]]; then
+  exec "$(dirname "$source_path")/../../run.sh" "$@"
+fi
+if [[ ${1-} == catalog ]]; then
+  shift
+  exec /Library/Developer/CommandLineTools/usr/bin/python3 -IB "$(dirname "$source_path")/../catalog/terminal.py" "$@"
+fi
+if [[ ${1-} == messenger ]]; then
+  shift
+  exec /usr/bin/python3 -IB "$(dirname "$source_path")/../messenger/cli.py" "$@"
+fi
+exec "$(dirname "$source_path")/qwen-local-cli.sh" --workspace "$PWD" "$@"

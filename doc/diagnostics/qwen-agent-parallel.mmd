@@ -1,0 +1,30 @@
+sequenceDiagram
+  accTitle: 직속 작업 두 개와 손자 두 개의 위임, 전체 상태 전달, 검증 합류
+  participant U as 오너 · CLI
+  participant M as 메인 · query.ts
+  participant R as 루트 작업표 · threadPlan.ts
+  participant P as pair · runAgent
+  participant A as 자식 alpha
+  participant B as 자식 beta
+  participant G as gamma · runAgent
+  participant V as verify · runAgent
+  U->>M: 세 파일을 나눠 읽은 뒤 검증
+  M->>R: PlanWork(pair, gamma, verify) · verify.after = pair, gamma
+  par 두 자식 위임
+    R->>P: pair 전용 컨텍스트
+    P->>R: PlanWork(alpha, beta) · 실행 슬롯 반납
+    R->>A: Read alpha.txt
+    A-->>R: 진행 → 완료 → pair 인계
+    R->>B: Read beta.txt
+    B-->>R: 진행 → 완료 → pair 인계
+    R-->>P: 두 자식 결과로 재개
+    P-->>R: 두 식별자 인계
+  and 독립 작업
+    R->>G: Read gamma.txt
+    G-->>R: 진행 → 완료 → 메인 인계
+  end
+  Note over R,G: 모든 이벤트는 루트에 도착. 각 워커는 다음 모델 요청에서 전체 건수와 관련 상태만 수신.
+  R->>V: pair와 gamma의 성공 인계 두 건
+  V-->>R: 검증 결과 인계
+  R-->>M: 직속 작업별 성공·실패·차단 및 결과
+  M-->>U: 요청 항목별 최종 응답

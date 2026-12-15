@@ -1,7 +1,98 @@
 # Qwen LLM Agent
 
-macOS에서 로컬 Qwen 모델을 사용하는 코딩 에이전트입니다.
+Apple Silicon Mac에서 Qwen4 추론 서버를 사용하는 로컬 코딩 에이전트입니다. 명령줄에서 프로젝트 파일을 읽고 수정하며, 작업 분담과 실행 권한, 테스트 결과, 장애 복구를 관리합니다. 같은 서버에 브라우저로 접속해 대화할 수도 있습니다.
 
-[개발 소스와 설치 안내](https://github.com/yekinya/qwen-llm-agent/tree/develop) · [기여 방법](CONTRIBUTING.md)
+[소스 복원과 빌드](BUILD.md) · [CLI 사용법](doc/tech/guide-dev.md) · [작업별 매뉴얼](doc/tech/common-manuals.md) · [기여 방법](CONTRIBUTING.md)
 
-`main`은 배포용 브랜치입니다. 첫 배포 전까지 프로젝트 코드는 `develop`에서 확인할 수 있습니다.
+처음 설치할 때는 **[빌드 안내](BUILD.md)** 를 먼저 읽어 주세요. 모델, 실행 바이너리, 외부 기반 소스는 별도로 준비합니다. 아래 예시의 `~/llm/qwen4`는 저장소를 내려받은 경로로 바꿔 사용하세요.
+
+## 로컬 모델과 채팅
+
+채팅과 CLI 에이전트의 운영 방식, 구동 사양, 파일 권한은 [프로젝트 문서 안내](agent.md)에서 찾을 수 있습니다.
+
+**설치 모델은 Qwen4-35B-A3B의 GGUF Q4_K_M입니다.** Apple M5 Pro와 64GB 통합 메모리에서 쓸 수 있도록 선택했습니다. 두 엔진이 모델 본체 32.90GB를 공유합니다. 기본 Splash는 초안 모델 0.79GB와 이미지 프로젝터 0.90GB를 사용합니다. llama.cpp용 이미지 프로젝터는 0.61GB입니다. [Hugging Face 모델 파일](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/main)
+
+## 채팅 시작
+
+```sh
+cd ~/llm/qwen4
+./run.sh
+```
+
+서버가 준비되면 브라우저에서 [로컬 채팅 열기](http://127.0.0.1:40401)를 누르세요. 질문을 쓰거나 이미지를 첨부할 수 있습니다. 이미 서버가 실행 중이면 링크만 열면 됩니다. 기본 포트의 서버를 종료하려면 다른 터미널에서 `~/llm/qwen4/run.sh stop`을 실행하세요. 직접 실행한 터미널에서는 `Ctrl+C`로도 종료할 수 있습니다.
+
+Mac 터미널의 어느 폴더에서든 `qwen engine`으로 엔진을 확인하세요. `qwen engine llama` 또는 `qwen engine splash`로 전환하면 다음 실행에도 선택이 유지됩니다.
+
+기본 Splash 서버와 터미널에서 대화하려면 다음 명령을 사용하세요. 모델 목록이 나오면 `qwen4`의 번호를 선택하세요.
+
+```sh
+cd ~/llm/qwen4
+./run.sh chat
+```
+
+기본 Splash는 동시 요청 2개를 처리합니다. 요청 하나의 입력과 출력을 합친 한도는 500,000토큰입니다. 짧은 질문에 바로 답하도록 추론 강도를 `off`로 설정했습니다. 웹 서버는 요청이 5분간 없으면 모델을 잠시 내려놓고 다음 요청에서 다시 읽습니다. 이때 첫 답변은 조금 늦게 시작할 수 있습니다.
+
+## 어떤 파일이 무엇을 하는가
+
+| `models/`의 파일명 | 크기 | 역할 |
+|---|---:|---|
+| `Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf` | 10.95MB | 실행할 때 지정하는 첫 조각. 모델 구조와 토크나이저 등의 정보를 담습니다. |
+| `Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf` | 27.99GB | 두 번째 모델 조각 |
+| `Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf` | 4.90GB | 세 번째 모델 조각 |
+| `mmproj-Qwen4-35B-A3B-Q8_0.gguf` | 614.19MB | 이미지 입력을 모델이 처리할 수 있게 변환하는 비전 인코더와 프로젝터 |
+| `Qwen4-35B-A3B-DFlash2/model.safetensors` | 790.33MB | Splash에서 다음 토큰 후보를 제안하며 Qwen4 본체가 검증합니다. [배포본](https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2/tree/c5a9152602aa9af9165e518f1df3aa09688217fe) |
+| `mmproj-Qwen4-35B-A3B-BF16.gguf` | 902.82MB | Splash용 이미지 입력 프로젝터. [배포본](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad) |
+
+세 모델 조각을 같은 폴더에 두면 선택한 엔진이 함께 읽습니다. 표의 크기는 디스크에 저장되는 바이트를 반올림한 값입니다. 실행 중 메모리 사용량은 불러온 가중치, 대화 길이, 연산 버퍼에 따라 달라집니다. [GGUF 배포본 설명](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF)
+
+## 질문을 보내면 일어나는 일
+
+1. 브라우저의 채팅 화면이 이전 대화와 새 질문을 이 Mac에서 선택한 추론 서버로 보냅니다.
+2. 서버는 채팅 템플릿으로 사용자 발화와 모델 답변을 구분하고, 텍스트를 모델의 어휘 단위인 **토큰**으로 바꿉니다. [채팅 템플릿 설명](https://huggingface.co/docs/transformers/en/chat_templating)
+3. **Splash 또는 llama.cpp**가 GGUF의 가중치를 읽고 Apple GPU의 Metal 연산으로 다음 토큰의 확률을 계산합니다. 토큰을 하나 선택해 앞의 문장에 붙인 뒤 같은 계산을 반복하면, 화면에 답변이 이어집니다. `Q4_K_M`은 많은 가중치를 약 4비트로 저장하고 일부에는 다른 정밀도를 쓰는 양자화 방식입니다. [GGUF 형식](https://huggingface.co/docs/hub/en/gguf) · [Qwen4 모델 카드](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+
+여기서 **기본 추론 엔진은 Splash이고 답변을 생성하는 모델은 Qwen4**입니다. 에이전트는 여기에 도구를 연결하는 프로그램입니다. 예를 들어 파일 읽기 도구가 연결돼 있으면 모델이 도구 호출을 요청하고, 프로그램이 파일을 읽어 결과를 모델에 돌려줍니다. 지금 구성은 로컬 채팅과 이미지 질의에 쓰며, 모델 추론은 인터넷 연결 없이 실행됩니다.
+
+다른 채팅 앱에서 연결할 때는 OpenAI 호환 기본 주소 `http://127.0.0.1:40401/v1`과 모델 ID `qwen4`를 사용하세요. 서버가 실행 중이면 다음 명령으로도 질문을 보낼 수 있습니다.
+
+```sh
+curl -sS http://127.0.0.1:40401/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"qwen4","messages":[{"role":"user","content":"서울의 봄을 한 문장으로 묘사해 줘."}],"max_tokens":128}'
+```
+
+## Qwen4 배포본 비교
+
+2026년 12월 11일 기준, Hugging Face의 Qwen 공식 계정에서 확인한 공개 Qwen4 가중치는 **35B-A3B의 BF16과 FP8**입니다. 모델 이름의 35B는 본체 규모, A3B는 토큰마다 그중 약 30억 개가 활성화된다는 뜻입니다. 별도로 약 200억 개의 n-gram 임베딩이 있어 파일 크기를 계산할 때도 이 부분을 포함해야 합니다. Qwen4-Max는 Alibaba Cloud에서 API로 제공하는 별도 모델입니다. [Qwen 공식 모델 카드](https://huggingface.co/Qwen/Qwen4-35B-A3B) · [Qwen4-Max](https://www.alibabacloud.com/help/en/model-studio/qwen4-max)
+
+| 배포자 | 형식 | 모델 파일 합계 | 선택 기준 |
+|---|---|---:|---|
+| Qwen 공식 | BF16 | 113.65GB | 원본 정밀도. 이 Mac의 64GB 메모리보다 큽니다. [파일](https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/main) |
+| Qwen 공식 | FP8 | 60.17GB | FP8을 지원하는 서버용 GPU 환경에서 고려할 수 있습니다. [파일](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/tree/main) |
+| ggml-org | GGUF Q2_K | 27.86GB | llama.cpp에서 저장 공간을 더 줄이고 싶을 때 [파일](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/main) |
+| ggml-org | **GGUF Q4_K_M** | **32.90GB** | **이 Mac에 설치한 버전.** 같은 저장소의 Q4_K도 32.90GB입니다. [파일](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/main) |
+| ggml-org | GGUF Q8_0 | 49.00GB | 더 높은 정밀도를 원하고 메모리 여유가 있을 때 [파일](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/main) |
+| Unsloth | GGUF UD-Q4_K_M / UD-Q6_K | 35.18 / 50.95GB | 텐서별로 정밀도를 다르게 배정한 배포본. 같은 비트 표기라도 배포자에 따라 용량이 다릅니다. [파일](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) |
+| mlx-community | MLX 3 / 4 / 6비트, 텍스트 전용 | 24.32 / 31.26 / 45.14GB | Apple Silicon용 MLX 런타임에서 텍스트 대화에 쓸 때 [3비트](https://huggingface.co/mlx-community/Qwen4-35B-A3B-3bit-text) · [4비트](https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit-text) · [6비트](https://huggingface.co/mlx-community/Qwen4-35B-A3B-6bit-text) |
+| mlx-community | MLX 4비트, 이미지 지원 | 32.16GB | MLX 환경에서 사진도 질문하고 싶을 때 [파일](https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit) |
+
+GGUF 용량은 선택한 모델 조각의 합계입니다. 이미지 인식 파일과 생성 가속용 MTP 파일은 따로 배포됩니다. 공식판과 MLX의 용량은 각 저장소의 `.safetensors` 가중치 합계입니다. 긴 대화용 메모리는 별도로 필요합니다.
+
+## 설치 출처
+
+모델은 `ggml-org/Qwen4-35B-A3B-GGUF`의 리비전 `a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11`을 사용했습니다. 설치한 GGUF 네 파일 모두 SHA-256이 배포본과 일치했습니다. llama.cpp 엔진은 프로젝트의 `runtime/`에 설치한 macOS arm64 빌드 `b13171`을 사용합니다. [모델 저장소](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF) · [llama.cpp 실행기](https://github.com/ggml-org/llama.cpp/releases/tag/b13171)
+
+## 프로젝트를 편집하는 코딩 에이전트
+
+편집할 프로젝트 폴더에서 `qwen`을 실행하세요. 격리된 버전은 `qwen -w 이름`, 코딩 기능 목록은 `/coding`, 프로젝트의 스레드 현황은 `/threads`로 엽니다. 서버도 자동으로 시작합니다. 공개된 Claude Code 소스를 복원해 빌드한 로컬 프로그램이 Qwen4를 호출하고 파일 도구와 테스트 명령을 실행합니다. [실행 예제와 Claude Code·Codex·Gemini CLI 구조 비교](agent/README.md)
+
+## 이 Mac에서 확인한 결과
+
+| 실행 경로 | 입력 | Qwen4의 실제 답변 |
+|---|---|---|
+| Safari 채팅 | “안녕! 한국어로 짧게 인사해 줘.” | “안녕하세요! 만나서 반갑습니다. 오늘 하루는 어떻게 보내고 계신가요?” |
+| 터미널 채팅 | 대한민국의 수도를 도시 이름으로만 답하도록 요청 | “서울” |
+| 로컬 API, 이어지는 대화 | 첫 메시지에 목요일 오전 열 시 회의를 알려준 뒤, 두 번째 메시지에서 시간을 다시 질문 | “목요일 오전 열 시입니다.” |
+| 로컬 API, 이미지 첨부 | 흰 바탕에 빨간 원이 있는 그림을 주고 색과 모양을 질문 | “빨간색 원” |
+
+Safari 채팅 화면에 표시된 인사 답변의 생성 속도는 초당 45.51토큰이었습니다. 21토큰짜리 답변 한 건의 측정값입니다.

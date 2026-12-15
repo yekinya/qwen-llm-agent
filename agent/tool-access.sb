@@ -1,0 +1,12 @@
+; Main sessions can load installed commands, their libraries and user settings.
+; Worktrees retain workspace.sb's narrower read rules for the parent project.
+(allow file-read* file-map-executable
+  (require-not (subpath (param "PROTECTED_PROJECT"))))
+(allow network-outbound)
+(allow mach-lookup
+  (global-name "com.apple.SystemConfiguration.configd")
+  (global-name "com.apple.networkd")
+  (global-name "com.apple.trustd")
+  (global-name "com.apple.trustd.agent")
+  (global-name "com.apple.system.opendirectoryd.libinfo")
+  (global-name "com.apple.dnssd.service"))
