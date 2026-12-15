@@ -1,0 +1,36 @@
+name: Validate promotion to main
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+# Run only the trusted base workflow. Never fetch or execute PR code.
+permissions:
+  statuses: write
+
+jobs:
+  source-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Report the source check on the proposed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ALLOWED: ${{ github.event.pull_request.head.repo.id == github.event.repository.id && github.event.pull_request.head.ref == 'develop' }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          state=failure
+          message="Only develop in this repository may merge into main."
+          if [[ "$ALLOWED" == true && "$HEAD_BRANCH" == develop ]]; then
+            state=success
+            message="Source verified as this repository's develop branch."
+          fi
+          gh api --silent --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f context='policy/develop-to-main' -f state="$state" -f description="$message" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          echo "$message"
+          [[ "$state" == success ]]
