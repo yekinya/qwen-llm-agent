@@ -41,6 +41,14 @@ test('parallel calls count new results exactly once; a post-summary hard stop in
     process.env.QWEN4_AGENT_CONTEXT='500000'
     assert.equal(getEffectiveContextWindowSize('qwen4'),450000)
     assert.equal(getAutoCompactThreshold('qwen4'),447000)
+    process.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS='81920'
+    for (const engine of ['splash','llama']) {
+      process.env.QWEN4_ENGINE=engine
+      assert.equal(getEffectiveContextWindowSize('qwen4'),418080)
+      assert.equal(getAutoCompactThreshold('qwen4'),415080)
+    }
+    process.env.QWEN4_ENGINE='openai-local'
+    assert.equal(getEffectiveContextWindowSize('qwen4'),436000)
   `
   const r=spawnSync(join(agent,'bin/bun'),['-e',script],{cwd:join(agent,'openclaude'),encoding:'utf8',
     env:{...process.env,QWEN4_AGENT_CONTEXT:'32768',CLAUDE_CODE_MAX_OUTPUT_TOKENS:'8192'}})

@@ -34,13 +34,13 @@ flowchart TB
 
   subgraph COMPACT["컨텍스트 압축  ·  매 모델 요청 직전, 스레드별 판정"]
     direction TB
-    budget["autoCompact.ts · tokens.ts<br/>autoCompactIfNeeded<br/>기본 유효 입력 예산 450,000"]
+    budget["autoCompact.ts · tokens.ts<br/>autoCompactIfNeeded<br/>기본 유효 입력 예산 418,080"]
     bg["prefixJob.ts · compact.ts<br/>PrefixJobs.poll → prepareCompactSummary<br/>앞부분 UUID 고정 · Splash 배경 요약<br/>CLI당 1건 · 최대 50,000 출력 토큰"]
-    hold["prefixJob.ts · waitForJob<br/>약 99.3% · 447,000토큰<br/>다음 추론이 진행 중인 요약을 기다림"]
+    hold["prefixJob.ts · waitForJob<br/>약 99.3% · 415,080토큰<br/>다음 추론이 진행 중인 요약을 기다림"]
     check["prefixJob.ts · compact.ts<br/>다음 호출 경계에서 후보 검증<br/>UUID 일치 · 충분한 토큰 절감"]
     merge["compact.ts · buildPostCompactMessages<br/>요약 + 보존한 최근 원문 + 이후 새 원문<br/>도구 결과·복원 첨부물 포함"]
     keep["query.ts · queryLoop<br/>기존 문맥으로 주 작업 진행"]
-    budget -->|90% · 405,000토큰| bg
+    budget -->|90% · 376,272토큰| bg
     budget -->|후보 없음 · 90% 미만| keep
     bg -. 여유가 있으면 주 작업 계속 .-> keep
     budget -->|한도 임박 · 진행 중인 후보| hold
