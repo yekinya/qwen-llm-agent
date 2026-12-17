@@ -14,7 +14,7 @@ sequenceDiagram
     C->>M: prepareCompactSummary · 사고 끔 · 출력 한도 10%
     M-->>C: 요약 후보
   end
-  Note over A,C: 기본 447K에 먼저 닿으면 다음 모델 요청이 후보를 기다림
+  Note over A,C: 기본 415K에 먼저 닿으면 다음 모델 요청이 후보를 기다림
   A->>C: 다음 호출 직전 스레드와 고정 구간 UUID 전부 확인
   alt 후보 유효 · 첨부물 포함 충분히 줄어듦
     C-->>A: 요약과 고정 구간의 길이 반환

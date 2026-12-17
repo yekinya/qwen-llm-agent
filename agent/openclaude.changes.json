@@ -3399,7 +3399,7 @@
     ]
   },
   "src/utils/context.ts": {
-    "sha256": "b51e3bac28d69215fe769ab7e03ea57036ec752201e1bd5052e601e4f145bac6",
+    "sha256": "1c1eba89fcbe9fc92dfa2217dd28a584b7c786a8f7e7c908dfea4e81c12bca97",
     "edits": [
       [
         55,
@@ -3407,6 +3407,23 @@
         [
           "  const localWindow = Number(process.env.QWEN4_AGENT_CONTEXT)",
           "  if (Number.isSafeInteger(localWindow) && localWindow > 0) return localWindow"
+        ]
+      ],
+      [
+        166,
+        166,
+        [
+          "  // The managed launcher validates the session window and output together.",
+          "  // Use its live limit for both API calls and compaction reservations.",
+          "  const engine = process.env.QWEN4_ENGINE",
+          "  if (model === 'qwen4' && (engine === 'splash' || engine === 'llama')) {",
+          "    const window = Number(process.env.QWEN4_AGENT_CONTEXT)",
+          "    const output = Number(process.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS)",
+          "    if (Number.isSafeInteger(window) && Number.isSafeInteger(output) && output > 0 && output < window) {",
+          "      return { default: output, upperLimit: output }",
+          "    }",
+          "  }",
+          ""
         ]
       ]
     ]
