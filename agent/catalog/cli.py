@@ -15,11 +15,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bridge import CONTEXT7_ENV
-from providers import Index, automatic, install_method, target, SHA, PACKAGE, atomic, search, url, valid_repo
+import local_skills
+from providers import Index, automatic, install_method, target, SHA, PACKAGE, atomic, search, url, valid_repo, normalized_query, skills, verify
 
 HELP = """카탈로그 명령
 /catalog search 이름 [program|plugin|skill|cli|npm|git|brew|npx|codex|claude]
 /catalog install 이름 [방식] 또는 후보ID [--save-dev]
+/catalog search 스킬ID skill [local|git]
+/catalog install owner/repo#스킬ID skill git
 /catalog sources
 /catalog list"""
 
@@ -170,6 +173,8 @@ def install_locked(index, catalog, receipt, key, row, save_dev=False):
     dest = (catalog / category / key) if kind != 'npm' else index.root
     if kind == 'skill':
         dest = index.root / '.agent/cli/config/skills' / row['name']
+        if not re.fullmatch(local_skills.NAME, row['name']) or dest.resolve() != dest:
+            raise ValueError('스킬 설치 경로 오류')
     if plugin:
         for entry in (catalog / 'installed').glob('*.json'):
             old = json.loads(entry.read_text())
@@ -205,10 +210,10 @@ def install_locked(index, catalog, receipt, key, row, save_dev=False):
             if kind == 'npx':
                 built = prefix
         elif kind == 'skill':
-            source = checkout(row, stage, True)
+            source = local_skills.stage_local(index.root, row, stage) if row.get('local') else checkout(row, stage, True)
             skills = stage / '.agent/cli/config/skills'
             skills.mkdir(parents=True)
-            run([sys.executable, '-IB', str(Path(__file__).resolve().parents[1] / 'install-skill.py'),
+            run([sys.executable, '-IB', str(Path(__file__).resolve().parent / 'install-skill.py'),
                  row['name'], str(source)], stage, dict(os.environ, QWEN4_WORKSPACE=str(stage)))
             built = skills / row['name']
         else:
@@ -232,11 +237,33 @@ def discovery(index, query, filters):
     # With an artifact type, intersect its compatible install methods instead.
     filters = list(dict.fromkeys(filters))
     filters.sort(key=lambda f: f in ('npm','git','brew'))
-    rows, warnings = search(index, query, *filters)
+    rows, warnings = [], []
+    skill = filters in (['skill'], ['skill', 'local'], ['skill', 'git'])
+    if skill and 'skill' not in index.enabled:
+        raise ValueError('스킬 카탈로그가 비활성화되어 있습니다.')
+    if skill and 'git' not in filters:
+        rows, warnings = local_skills.discover(index.root, normalized_query(query))
+        for row in rows:
+            row['id'] = hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()[:16]
+    local = bool(rows)
+    if skill and '#' in query and 'local' not in filters:
+        repo, name = query.split('#', 1)
+        if not valid_repo(repo) or not re.fullmatch(local_skills.NAME, name):
+            raise ValueError('owner/repo#스킬ID 형식으로 지정하세요.')
+        for candidate in skills(index, name, repo):
+            if candidate['name'] == name:
+                row, issue = verify(index, candidate)
+                if row:
+                    rows.append(row)
+                if issue:
+                    warnings.append(issue)
+    elif not local and 'local' not in filters:
+        rows, remote = search(index, query, *filters)
+        warnings.extend(remote)
     for row in rows:
         write_json(index.cache / 'candidates' / (row['id'] + '.json'),
                    {k:v for k,v in row.items() if k not in ('id','discoveredBy','webAuto')})
-    chosen = automatic(rows, query)
+    chosen = (rows[0] if len(rows)==1 else None) if local or (skill and '#' in query) else automatic(rows, query)
     if not chosen and rows and 'brew' in filters and rows[0]['name'].lower() == query.lower():
         chosen = rows[0]
     return dict(rows=[dict(r, label=install_method(r), display=describe(r)) for r in rows],
@@ -263,7 +290,7 @@ def main(argv):
         return HELP
     index = Index(Path(os.environ.get('QWEN4_WORKSPACE', os.getcwd())).resolve())
     if opt.op == 'sources' and not opt.args:
-        sources = {**index.markets, 'skill':index.skills, 'brew':['Homebrew Formulae / Casks'],
+        sources = {**index.markets, 'skill':['프로젝트·사용자 로컬 스킬', *index.skills], 'brew':['Homebrew Formulae / Casks'],
                    'npm':['npm Registry'], 'npx':['npm Registry · bin 제공 패키지'], 'git':['GitHub 공개 저장소']}
         return '\n'.join(k + ' · ' + ', '.join(sources[k]) for k in index.enabled)
     if opt.op == 'list' and not opt.args:

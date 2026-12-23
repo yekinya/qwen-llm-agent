@@ -1,0 +1,8 @@
+{
+  "id": "desktop",
+  "capability": "control",
+  "default": false,
+  "trigger": "^(?:/desktop(?=\\s|$)|(?:지금\\s+)?(?:데스크[탑톱]|바탕화면|모니터)(?:\\s*화면)?(?:을|를|에서|의)?\\s*(?=(?:상태|(?:전체\\s+)?(?:-?\\d{1,5}[ ,]+){0,4}(?:캡처|캡쳐|스크린샷|클릭|더블클릭|우클릭|이동|스크롤|드래그|영역클릭)(?:해\\s*(?:줘|주세요))?(?:[ ,]+-?\\d{1,5}){0,4})$))",
+  "scopes": {"capture":"화면 캡처","input":"마우스 조작","all":"화면 캡처와 마우스 조작"},
+  "help": "qwen desktop authorize capture (캡처만) · input (마우스만) · all (둘 다)\nqwen desktop status · qwen desktop revoke\nqwen desktop capture [x y 너비 높이] · click x y · click-region x y 너비 높이\nqwen desktop move|double-click|right-click x y · drag x1 y1 x2 y2 · scroll x y 줄수(양수 위, 음수 아래)\n끝에 --display 번호를 붙일 수 있습니다. 좌표는 해당 화면 왼쪽 위 0 0 기준입니다."
+}

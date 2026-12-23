@@ -3,6 +3,13 @@ import {join,resolve,relative,isAbsolute} from 'node:path'
 
 // Never persist raw shell output, command arguments, environment variables or prompts.
 const rules=[
+  // An Edit error echoes the requested text, so classify it before any rule can match that echo.
+  ['편집 문자열 불일치',/String to replace not found|matches of the string to replace|편집 문자열 불일치/i],
+  ['사이트 확인 필요',/사이트가 브라우저에서 직접 확인을 요구/],
+  // A browser binary started from the agent shell dies at Mach port registration. Name the supported route.
+  ['브라우저 직접 실행 불가',/mach_port_rendezvous|bootstrap_check_in|(?:Chrome|Chromium|chrome-headless-shell)[^\n]{0,400}Abort trap|Abort trap: 6[^\n]{0,400}(?:Chrome|Chromium|headless)/i],
+  ['검색 결과 미확인',/검색 결과에서 제목과 원문 링크를 확인하지 못했/],
+  ['본문 미확인',/이 페이지에서 읽을 수 있는 본문을 찾지 못했/],
   ['권한 거부',/EPERM|EACCES|operation not permitted|permission denied|not authorized|승인 거절|접근 거부|권한 거부|denied by|not allowed|E403|HTTP(?:\/\S+)?\s+403\b|forbidden/i],
   ['인증 필요',/E401|HTTP(?:\/\S+)?\s+401\b|unauthorized|authentication failed/i],
   ['저장 공간 부족',/ENOSPC|no space left/i],
@@ -29,6 +36,7 @@ export function reasonOf(s){
 export function toolKind(name,input={}){
   if(name==='Bash'){
     const cmd=String(input.command??'')
+    if(/\bqwen\s+browser\s+(?:search|read)\b/.test(cmd))return '공개 웹 조회'
     if(/\b(?:npm|pnpm|yarn|bun|pip3?|brew|cargo|apt(?:-get)?)\s+(?:install|ci|i|add|upgrade)\b|\bmake(?:\s+-C\s+\S+)?\s+install\b|catalog\/cli\.py['"]?\s+['"]?install\b|install-skill\.py/.test(cmd))return '설치'
     if(/\b(?:make|cmake)\b/.test(cmd))return '빌드'
     if(/\b(?:test|vitest|pytest|jest|verify|lint)\b/.test(cmd))return '검사'
@@ -39,12 +47,17 @@ export function toolKind(name,input={}){
 }
 export function nextCheck(reason,kind){
   return ({
+    '사이트 확인 필요':'해당 출처는 직접 확인이 필요하므로 다른 독립 작업을 진행',
+    '브라우저 직접 실행 불가':'브라우저 실행 파일을 직접 띄우지 말 것. 화면은 qwen browser capture 대상, 검수는 qwen verify 대상 분야, PDF 저장은 qwen browser capture 대상 --pdf a4 사용',
+    '검색 결과 미확인':'동일 요청을 반복하지 말고 확인한 출처만 보고',
+    '본문 미확인':'검색 목록과 실제로 읽은 본문을 구분해 보고',
     '권한 거부':'권한과 작업 경계를 확인하고 동일 실행을 중지',
     '인증 필요':'로그인 상태 확인 후 오너에게 인증 요청',
     '저장 공간 부족':'남은 용량과 출력 경로 확인, 임의 삭제 금지',
     '메모리 부족':'메모리 상태와 동시 실행 수 확인',
     '포트 사용 중':'기존 서버 응답 확인 후 승인된 빈 포트 사용',
     '편집 전 다시 읽기':'최신 파일을 다시 읽고 변경 범위 재검토',
+    '편집 문자열 불일치':'해당 구간을 다시 읽고 파일에 실제로 있는 문자열(공백·들여쓰기 포함)을 짧고 유일하게 지정',
     '의존성 충돌':'잠금 파일과 런타임 버전 비교, 강제 설치 금지',
     'Makefile 위치 오류':'이전 셸의 cd를 가정하지 말고 Makefile을 확인한 폴더를 make -C로 지정',
     '컴파일 선언 오류':'첫 오류 위치와 선언부의 이름·네임스페이스·헤더를 대조하고 누락된 선언을 수정한 뒤 같은 대상 재빌드',
@@ -136,27 +149,13 @@ export function lastRecord(root,match=''){
   }catch{}
   return ''
 }
+import {gateway} from '../../../model/gateway/client.mjs'
 export async function modelStatus(){
   try{
-    const r=await fetch('http://127.0.0.1:40401/status',{redirect:'error',signal:AbortSignal.timeout(2000)})
-    if(!r.ok||!r.body)return '상태 조회 실패'
-    const reader=r.body.getReader()
-    let body=''
-    try{
-      const decoder=new TextDecoder()
-      for(;;){
-        const {value,done}=await reader.read()
-        if(done)break
-        body+=decoder.decode(value,{stream:true})
-        if(body.length>262144)return '상태 미확인'
-      }
-    }finally{void reader.cancel().catch(()=>{})}
-    const j=JSON.parse(body)
-    if(j.ready===false)return '모델 준비 중'
-    if(Array.isArray(j.active_requests)){
-      if(j.active_requests.length||j.scheduler?.queued||j.admission?.waiting)return '처리 또는 대기 요청 있음'
-      if(j.ready===true)return '활성 요청 없음'
-    }
+    const {models}=await gateway().request('model.status',{},{timeout:2000})
+    if(models.some(m=>m.active||m.queue))return '처리 또는 대기 요청 있음'
+    if(models.some(m=>m.status==='loading'))return '모델 준비 중'
+    if(models.some(m=>m.status==='ready'||m.status==='sleeping'))return '활성 요청 없음'
     return '상태 미확인'
   }catch{return '상태 조회 실패'}
 }

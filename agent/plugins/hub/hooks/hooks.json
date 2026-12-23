@@ -1,0 +1,8 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [{"hooks":[{"type":"command","command":"\"${QWEN4_NODE:-node}\" \"${CLAUDE_PLUGIN_ROOT}/../../hub/hook.mjs\"","timeout":3}]}],
+    "Stop": [{"hooks":[{"type":"command","command":"\"${QWEN4_NODE:-node}\" \"${CLAUDE_PLUGIN_ROOT}/../../hub/hook.mjs\"","timeout":3}]}],
+    "SessionEnd": [{"hooks":[{"type":"command","command":"\"${QWEN4_NODE:-node}\" \"${CLAUDE_PLUGIN_ROOT}/../../hub/hook.mjs\"","timeout":3}]}],
+    "PreToolUse": [{"matcher":"^mcp__plugin_","hooks":[{"type":"command","command":"\"${QWEN4_NODE:-node}\" \"${CLAUDE_PLUGIN_ROOT}/../../hub/hook.mjs\"","timeout":3}]}]
+  }
+}

@@ -1,45 +1,43 @@
-# Qwen LLM Agent
+# Geurim Agent
 
-Apple Silicon Mac에서 Qwen4 추론 서버를 사용하는 로컬 코딩 에이전트입니다. 명령줄에서 프로젝트 파일을 읽고 수정하며, 작업 분담과 실행 권한, 테스트 결과, 장애 복구를 관리합니다. 같은 서버에 브라우저로 접속해 대화할 수도 있습니다.
+Apple Silicon Mac에서 로컬 추론 서버를 사용하는 로컬 코딩 에이전트입니다. 명령줄에서 프로젝트 파일을 읽고 수정하며, 작업 분담과 실행 권한, 테스트 결과, 장애 복구를 관리합니다. 등록된 세션과 허브가 유닉스 소켓으로 [모델 게이트웨이](doc/tech/model-protocol.md)에 연결합니다.
 
-[소스 복원과 빌드](BUILD.md) · [CLI 사용법](doc/tech/guide-dev.md) · [작업별 매뉴얼](doc/tech/common-manuals.md) · [기여 방법](CONTRIBUTING.md)
+[소스 복원과 빌드](BUILD.md) · [하네스와 로컬 모델 선택](doc/tech/harness.md) · [CLI 사용법](doc/tech/guide-dev.md) · [작업별 매뉴얼](doc/tech/common-manuals.md) · [기여 방법](CONTRIBUTING.md)
 
-처음 설치할 때는 **[빌드 안내](BUILD.md)** 를 먼저 읽어 주세요. 모델, 실행 바이너리, 외부 기반 소스는 별도로 준비합니다. 아래 예시의 `~/llm/qwen4`는 저장소를 내려받은 경로로 바꿔 사용하세요.
+처음 설치할 때는 **[빌드 안내](BUILD.md)** 를 먼저 읽어 주세요. 모델, 실행 바이너리, 외부 기반 소스는 별도로 준비합니다. 아래 예시의 `~/llm/geurim-agent`는 저장소를 내려받은 경로로 바꿔 사용하세요.
 
 ## 로컬 모델과 채팅
 
 채팅과 CLI 에이전트의 운영 방식, 구동 사양, 파일 권한은 [프로젝트 문서 안내](agent.md)에서 찾을 수 있습니다.
 
-**설치 모델은 Qwen4-35B-A3B의 GGUF Q4_K_M입니다.** Apple M5 Pro와 64GB 통합 메모리에서 쓸 수 있도록 선택했습니다. 두 엔진이 모델 본체 32.90GB를 공유합니다. 기본 Splash는 초안 모델 0.79GB와 이미지 프로젝터 0.90GB를 사용합니다. llama.cpp용 이미지 프로젝터는 0.61GB입니다. [Hugging Face 모델 파일](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/main)
+**기본 모델은 Qwen4이며 Splash로 실행합니다.** [models.json](config/models.json)의 `default`가 모델을 선택합니다. 엔진, 소켓 이름, 가중치 경로, 메모리 모드와 사고 강도도 이 파일에서 조정합니다. [설정 방법과 실측 근거](doc/tech/harness.md#관리-모델-설정)
+
+| 명령 | 동작 |
+|---|---|
+| `qwen model status` | 기본 모델, 실행 중인 모델·엔진, 연결 종류·수, 대기열, 모드와 컨텍스트 확인 |
+| `qwen model rotate-key` | 전송 토큰을 교체하고 모든 연결 종료 |
+| `qwen model muse-glimmer` | Glimmer와 llama.cpp 사용 |
+| `qwen model qwen4` | Qwen4로 전환하고 마지막에 사용한 Qwen4 엔진 복원 |
+| `qwen engine splash` 또는 `qwen engine llama` | Qwen4가 선택된 상태에서 엔진 변경 |
+
+실행 중인 요청이 끝난 뒤 전환하세요. 전환에 실패하면 이전 설정으로 복구합니다. 열린 CLI에서는 작업을 마치고 `/exit` 후 `qwen --continue`로 다시 연결하세요. 새 작업은 프로젝트 폴더에서 기존 명령 `qwen`으로 시작합니다.
 
 ## 채팅 시작
 
-```sh
-cd ~/llm/qwen4
-./run.sh
-```
+프로젝트 폴더에서 `qwen`을 실행하면 게이트웨이가 시작되고 기본 모델을 적재합니다. 대화만 하려면 `~/llm/geurim-agent/run.sh chat`을 사용하세요. 이 명령은 내장 도구를 끈 CLI 세션을 엽니다. 브라우저에서 모델에 직접 접속하는 기능은 종료했습니다.
 
-서버가 준비되면 브라우저에서 [로컬 채팅 열기](http://127.0.0.1:40401)를 누르세요. 질문을 쓰거나 이미지를 첨부할 수 있습니다. 이미 서버가 실행 중이면 링크만 열면 됩니다. 기본 포트의 서버를 종료하려면 다른 터미널에서 `~/llm/qwen4/run.sh stop`을 실행하세요. 직접 실행한 터미널에서는 `Ctrl+C`로도 종료할 수 있습니다.
-
-Mac 터미널의 어느 폴더에서든 `qwen engine`으로 엔진을 확인하세요. `qwen engine llama` 또는 `qwen engine splash`로 전환하면 다음 실행에도 선택이 유지됩니다.
-
-기본 Splash 서버와 터미널에서 대화하려면 다음 명령을 사용하세요. 모델 목록이 나오면 `qwen4`의 번호를 선택하세요.
-
-```sh
-cd ~/llm/qwen4
-./run.sh chat
-```
-
-기본 Splash는 동시 요청 2개를 처리합니다. 요청 하나의 입력과 출력을 합친 한도는 500,000토큰입니다. 짧은 질문에 바로 답하도록 추론 강도를 `off`로 설정했습니다. 웹 서버는 요청이 5분간 없으면 모델을 잠시 내려놓고 다음 요청에서 다시 읽습니다. 이때 첫 답변은 조금 늦게 시작할 수 있습니다.
+`./run.sh serve`는 게이트웨이를 미리 시작합니다. `/exit`로 세션을 마쳐도 게이트웨이는 계속 실행됩니다. 모든 요청이 끝난 뒤 `./run.sh stop`으로 종료할 수 있습니다. 단독 모드는 컨텍스트 500,000으로 설정했습니다. 공존 시에는 Qwen4와 Glimmer가 각각 262,144와 131,072를 사용합니다. 추가 모델이 300초간 유휴 상태이면 내리고 기본 모델이 쉴 때 단독 설정을 복원합니다.
 
 ## 어떤 파일이 무엇을 하는가
 
-| `models/`의 파일명 | 크기 | 역할 |
+Glimmer 파일은 `models/muse-glimmer/Muse-Glimmer-1.5-30B-Uncensored-Q6_K.gguf`(22.87GB)입니다. 다음 표는 **`models/qwen4/`** 에 함께 보관하는 Qwen4용 파일입니다.
+
+| 파일명 | 크기 | 역할 |
 |---|---:|---|
 | `Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf` | 10.95MB | 실행할 때 지정하는 첫 조각. 모델 구조와 토크나이저 등의 정보를 담습니다. |
 | `Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf` | 27.99GB | 두 번째 모델 조각 |
 | `Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf` | 4.90GB | 세 번째 모델 조각 |
-| `mmproj-Qwen4-35B-A3B-Q8_0.gguf` | 614.19MB | 이미지 입력을 모델이 처리할 수 있게 변환하는 비전 인코더와 프로젝터 |
+| `mmproj-Qwen4-35B-A3B-Q8_0.gguf` | 614.19MB | 이미지 입력을 모델이 처리할 수 있게 변환하는 llama.cpp용 비전 인코더와 프로젝터 |
 | `Qwen4-35B-A3B-DFlash2/model.safetensors` | 790.33MB | Splash에서 다음 토큰 후보를 제안하며 Qwen4 본체가 검증합니다. [배포본](https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2/tree/c5a9152602aa9af9165e518f1df3aa09688217fe) |
 | `mmproj-Qwen4-35B-A3B-BF16.gguf` | 902.82MB | Splash용 이미지 입력 프로젝터. [배포본](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad) |
 
@@ -47,19 +45,11 @@ cd ~/llm/qwen4
 
 ## 질문을 보내면 일어나는 일
 
-1. 브라우저의 채팅 화면이 이전 대화와 새 질문을 이 Mac에서 선택한 추론 서버로 보냅니다.
+1. CLI가 이전 대화와 새 질문을 암호화해 `model.sock`으로 보냅니다. 게이트웨이가 모델 ID나 별칭을 확인하고 해당 엔진으로 전달합니다.
 2. 서버는 채팅 템플릿으로 사용자 발화와 모델 답변을 구분하고, 텍스트를 모델의 어휘 단위인 **토큰**으로 바꿉니다. [채팅 템플릿 설명](https://huggingface.co/docs/transformers/en/chat_templating)
 3. **Splash 또는 llama.cpp**가 GGUF의 가중치를 읽고 Apple GPU의 Metal 연산으로 다음 토큰의 확률을 계산합니다. 토큰을 하나 선택해 앞의 문장에 붙인 뒤 같은 계산을 반복하면, 화면에 답변이 이어집니다. `Q4_K_M`은 많은 가중치를 약 4비트로 저장하고 일부에는 다른 정밀도를 쓰는 양자화 방식입니다. [GGUF 형식](https://huggingface.co/docs/hub/en/gguf) · [Qwen4 모델 카드](https://huggingface.co/Qwen/Qwen4-35B-A3B)
 
-여기서 **기본 추론 엔진은 Splash이고 답변을 생성하는 모델은 Qwen4**입니다. 에이전트는 여기에 도구를 연결하는 프로그램입니다. 예를 들어 파일 읽기 도구가 연결돼 있으면 모델이 도구 호출을 요청하고, 프로그램이 파일을 읽어 결과를 모델에 돌려줍니다. 지금 구성은 로컬 채팅과 이미지 질의에 쓰며, 모델 추론은 인터넷 연결 없이 실행됩니다.
-
-다른 채팅 앱에서 연결할 때는 OpenAI 호환 기본 주소 `http://127.0.0.1:40401/v1`과 모델 ID `qwen4`를 사용하세요. 서버가 실행 중이면 다음 명령으로도 질문을 보낼 수 있습니다.
-
-```sh
-curl -sS http://127.0.0.1:40401/v1/chat/completions \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"qwen4","messages":[{"role":"user","content":"서울의 봄을 한 문장으로 묘사해 줘."}],"max_tokens":128}'
-```
+모델이 파일 읽기를 요청하면 에이전트가 권한을 확인하고 읽은 결과를 모델에 돌려줍니다. 앱은 허브를 통해 요청합니다. [프로토콜과 접근 권한](doc/tech/model-protocol.md)
 
 ## Qwen4 배포본 비교
 
@@ -80,11 +70,11 @@ GGUF 용량은 선택한 모델 조각의 합계입니다. 이미지 인식 파�
 
 ## 설치 출처
 
-모델은 `ggml-org/Qwen4-35B-A3B-GGUF`의 리비전 `a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11`을 사용했습니다. 설치한 GGUF 네 파일 모두 SHA-256이 배포본과 일치했습니다. llama.cpp 엔진은 프로젝트의 `runtime/`에 설치한 macOS arm64 빌드 `b13171`을 사용합니다. [모델 저장소](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF) · [llama.cpp 실행기](https://github.com/ggml-org/llama.cpp/releases/tag/b13171)
+[Glimmer 배포본](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF)은 Q6_K 한 파일을 사용합니다. Qwen4 모델은 `ggml-org/Qwen4-35B-A3B-GGUF`의 리비전 `a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11`을 사용했습니다. 설치한 GGUF 네 파일 모두 SHA-256이 배포본과 일치했습니다. llama.cpp 엔진은 프로젝트의 `runtime/`에 설치한 macOS arm64 빌드 `b13171`을 사용합니다. [모델 저장소](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF) · [llama.cpp 실행기](https://github.com/ggml-org/llama.cpp/releases/tag/b13171)
 
 ## 프로젝트를 편집하는 코딩 에이전트
 
-편집할 프로젝트 폴더에서 `qwen`을 실행하세요. 격리된 버전은 `qwen -w 이름`, 코딩 기능 목록은 `/coding`, 프로젝트의 스레드 현황은 `/threads`로 엽니다. 서버도 자동으로 시작합니다. 공개된 Claude Code 소스를 복원해 빌드한 로컬 프로그램이 Qwen4를 호출하고 파일 도구와 테스트 명령을 실행합니다. [실행 예제와 Claude Code·Codex·Gemini CLI 구조 비교](agent/README.md)
+편집할 프로젝트 폴더에서 `qwen`을 실행하세요. 격리된 버전은 `qwen -w 이름`, 코딩 기능 목록은 `/coding`, 프로젝트의 스레드 현황은 `/threads`로 엽니다. 서버도 자동으로 시작합니다. 공개된 Claude Code 소스를 복원해 빌드한 로컬 프로그램이 선택한 모델을 호출하고 파일 도구와 테스트 명령을 실행합니다. [실행 예제와 Claude Code·Codex·Gemini CLI 구조 비교](agent/README.md)
 
 ## 이 Mac에서 확인한 결과
 

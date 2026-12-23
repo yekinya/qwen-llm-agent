@@ -33,10 +33,14 @@ LIMIT = 5
 
 
 def install_method(row):
+    if row.get('local') and row['kind'] == 'skill':
+        return 'local'
     return METHOD.get(row['kind'], '기타')
 
 
 def target(row):
+    if install_method(row) == 'local':
+        return row['origin'] + ' · ' + row['ref'][:12]
     if install_method(row) == 'git':
         if row['kind'] == 'git' or row['origin'].lower().endswith('/' + row['name'].lower()):
             return row['origin']
@@ -451,7 +455,7 @@ def discover_web(index, query, provider, active):
         highest = max((score for (m, _), score in eligible.items() if m == method), default=0)
         sources = {origin for (m, origin), score in eligible.items() if m == method and score == highest}
         row['webAuto'] = sources == {row.get('upstream') or row['origin']}
-    if not rows:
+    if not rows and provider != 'skill':
         warnings.extend('웹 검색 참고 링크 · ' + value for kind, value in hints if kind == 'link')
     return rows, warnings
 

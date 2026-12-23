@@ -1,0 +1,8 @@
+{
+  "id": "web-search",
+  "capability": "search",
+  "default": true,
+  "trigger": "웹\\s*검색|인터넷\\s*검색",
+  "group": "web",
+  "publicSearch": true
+}

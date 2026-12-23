@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: genoffice-slide-media:; font-src 'self' data: blob:; media-src 'self' data: blob: genoffice-slide-media:; worker-src 'self' blob:; connect-src 'self' data: blob: genoffice-slide-media:; base-uri 'none'; form-action 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>문서</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import 'electron'
+      import 'office-entry/media-scheme.js'
+      import '../preload/index.ts'
+      import 'office-entry/ai-off.js'
+      import './main.tsx'
+      import 'office-entry/qwen-adapter.ts'
+    </script>
+  </body>
+</html>

@@ -1,0 +1,248 @@
+[
+  {
+    "name": "TypeScript",
+    "slug": "typescript",
+    "mtime": 1791567288,
+    "release": "7.0.2",
+    "home": "https://www.typescriptlang.org",
+    "db_size": 1947534,
+    "sha256": "468da3c69c95cd13ab13c234ac43871f5616618f62b4852be75cd54bb4f0974e",
+    "attribution": "&copy; 2012-2026 Microsoft<br>\n      Licensed under the Apache License, Version 2.0."
+  },
+  {
+    "name": "Bash",
+    "slug": "bash",
+    "mtime": 1784459519,
+    "release": "5.3",
+    "home": "https://www.gnu.org/software/bash/",
+    "db_size": 958336,
+    "sha256": "7e0fc2672b9b3f03bfff72e2a8b8d2972ddbebca9380148cdb717e61d61fedb7",
+    "attribution": "Copyright &copy; 2000, 2001, 2002, 2007, 2008 Free Software Foundation, Inc.<br>\n      Licensed under the GNU Free Documentation License."
+  },
+  {
+    "name": "Spring Boot",
+    "slug": "spring_boot",
+    "mtime": 1796332248,
+    "release": "4.2.0",
+    "home": "https://spring.io/",
+    "db_size": 5795975,
+    "sha256": "49a2bd56ecba3591342e82582de90eb0ff2a75d3f39bea6d4f3b641b1f139ad1",
+    "attribution": "Copyright &copy; 2012-2026 Broadcom, Inc. and contributors<br>\n    Licensed under the Apache License, Version 2.0."
+  },
+  {
+    "name": "Python",
+    "slug": "python~3.13",
+    "mtime": 1759906687,
+    "release": "3.13.8",
+    "home": "https://www.python.org/",
+    "db_size": 19127630,
+    "sha256": "307c31d9ed5669554f8a06e54f30bdfe6160a4fccac9de3bfb617c91f7269ce6",
+    "attribution": "&copy; 2001 Python Software Foundation<br>\n      Licensed under the PSF License."
+  },
+  {
+    "name": "HTML",
+    "slug": "html",
+    "mtime": 1796058912,
+    "home": "https://developer.mozilla.org/en-US/docs/Web/HTML",
+    "db_size": 5500866,
+    "sha256": "fb059b0d5dfc1082baf086a389b993a2d5e57d871a53e568a1c1b84ccf0838e6",
+    "attribution": "&copy; 2005&ndash;2026 MDN contributors.<br>\n      Licensed under the Creative Commons Attribution-ShareAlike License v2.5 or later."
+  },
+  {
+    "name": "JavaScript",
+    "slug": "javascript",
+    "mtime": 1796327899,
+    "home": "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+    "db_size": 12566490,
+    "sha256": "c945f8e988c21c97c6e0e9b611e5c722ddcf9f20334f953dfeb11d2aedbac790",
+    "attribution": "&copy; 2005&ndash;2026 MDN contributors.<br>\n      Licensed under the Creative Commons Attribution-ShareAlike License v2.5 or later."
+  },
+  {
+    "name": "CSS",
+    "slug": "css",
+    "mtime": 1796328217,
+    "home": "https://developer.mozilla.org/en-US/docs/Web/CSS",
+    "db_size": 17010923,
+    "sha256": "c4edb882b28fd7af14a4fa547a344029486fdcaf866bcd155ab695086148ef5b",
+    "attribution": "&copy; 2005&ndash;2026 MDN contributors.<br>\n      Licensed under the Creative Commons Attribution-ShareAlike License v2.5 or later."
+  },
+  {
+    "name": "React",
+    "slug": "react",
+    "mtime": 1796491251,
+    "release": "19.3",
+    "home": "https://react.dev/",
+    "db_size": 8339028,
+    "sha256": "c6b6ac7d2f0480b3c9fd057ecc7f5cd041129d427a29f3446b86ff0021792104",
+    "attribution": "&copy; 2013&ndash;present Facebook Inc.<br>\n      Licensed under the Creative Commons Attribution 4.0 International Public License."
+  },
+  {
+    "name": "Vue",
+    "slug": "vue~3",
+    "mtime": 1796057585,
+    "release": "3.5.46",
+    "home": "https://vuejs.org/",
+    "db_size": 1460157,
+    "sha256": "a94cfc4215817beb35beeb4d70391c71ddb79b9665af173c4ece246d9984b83d",
+    "attribution": "&copy; 2018-present, Yuxi (Evan) You and Vue contributors<br>\n      Licensed under the MIT License."
+  },
+  {
+    "name": "Node.js",
+    "slug": "node~22_lts",
+    "mtime": 1760871907,
+    "release": "22.20.0",
+    "home": "https://nodejs.org/",
+    "db_size": 5947333,
+    "sha256": "c331b4693b759c2d92a3a8448e42ee01a3d2b280d804603a3426f6ce317599ab",
+    "attribution": "&copy; Joyent, Inc. and other Node contributors<br>\n      Licensed under the MIT License.<br>\n      Node.js is a trademark of Joyent, Inc. and is used with its permission.<br>\n      We are not endorsed by or affiliated with Joyent."
+  },
+  {
+    "name": "OpenJDK",
+    "slug": "openjdk~21",
+    "mtime": 1706127173,
+    "release": "21",
+    "home": "https://openjdk.java.net/",
+    "db_size": 103314091,
+    "sha256": "0a411c905c8ee5e179d3689d04871719c8dd75d6e65013a46b72aa01097462d0",
+    "attribution": "&copy; 1993, 2025, Oracle and/or its affiliates. All rights reserved.<br>\n      Documentation extracted from Debian's OpenJDK Development Kit package.<br>\n      Licensed under the GNU General Public License, version 2, with the Classpath Exception.<br>\n      Various third party code in OpenJDK is licensed under different licenses (see Debian package).<br>\n      Java and OpenJDK are trademarks or registered trademarks of Oracle and/or its affiliates."
+  },
+  {
+    "name": "Django",
+    "slug": "django~5.2",
+    "mtime": 1740301531,
+    "release": "5.2",
+    "home": "https://www.djangoproject.com/",
+    "db_size": 7066403,
+    "sha256": "144f377cc5d5955db5c344b7422da4b3948e52dcf82ab0dae6ebe24d7d3a48d4",
+    "attribution": "&copy; Django Software Foundation and individual contributors<br>\n      Licensed under the BSD License."
+  },
+  {
+    "name": "FastAPI",
+    "slug": "fastapi",
+    "mtime": 1797101087,
+    "release": "0.168.0",
+    "home": "https://fastapi.tiangolo.com/",
+    "db_size": 3849805,
+    "sha256": "3e842920e73fa8b4fdcf2cc6863262c1fbe8124bbee1bb312ae59818c3df6ac7",
+    "attribution": "&copy; 2018 Sebastián Ramírez<br>\n      Licensed under the MIT License."
+  },
+  {
+    "name": "Express",
+    "slug": "express",
+    "mtime": 1796329529,
+    "release": "5.3.0",
+    "home": "https://expressjs.com/",
+    "db_size": 509788,
+    "sha256": "5d159a94e3c9ddd44b2d45c1ee860b2e583311713a2b8f079798759b12c1e6e2",
+    "attribution": "&copy; 2017&ndash;2026 StrongLoop, IBM, and other expressjs.com contributors.<br>\n      Licensed under the Creative Commons Attribution-ShareAlike License v3.0."
+  },
+  {
+    "name": "Flask",
+    "slug": "flask",
+    "mtime": 1796545620,
+    "release": "3.1.3",
+    "home": "https://palletsprojects.com/p/flask/",
+    "db_size": 1223034,
+    "sha256": "83b128aea6995c62f77203ab8056a9e9608bb710c5505a318dd08450c90dfd79",
+    "attribution": "&copy; 2010 Pallets<br>\n      Licensed under the BSD 3-clause License."
+  },
+  {
+    "name": "Next.js",
+    "slug": "nextjs",
+    "mtime": 1797102883,
+    "release": "16.5.1",
+    "home": "https://www.nextjs.org/",
+    "db_size": 28619827,
+    "sha256": "624264b581b54fff26c8f42ab36357aa56c69d89df0f1f8286f95068ec4091cf",
+    "attribution": "&copy; 2024 Vercel, Inc.<br>\n          Licensed under the MIT License."
+  },
+  {
+    "name": "Angular",
+    "slug": "angular",
+    "mtime": 1795054865,
+    "release": "22.3.0",
+    "home": "https://angular.dev/",
+    "db_size": 10861991,
+    "sha256": "64834b93f796f6191e2882c399fa53d5b755c5af5c8b1c296559141bb8e0f9e2",
+    "attribution": "Super-powered by Google &copy;2010&ndash;2025.<br />\n      Code licensed under an MIT-style License. Documentation licensed under CC BY 4.0."
+  },
+  {
+    "name": "Bootstrap",
+    "slug": "bootstrap~5",
+    "mtime": 1690398435,
+    "release": "5.3",
+    "home": "https://getbootstrap.com/",
+    "db_size": 1653273,
+    "sha256": "1b1cb86d74f9a71e5b8459897f130aa91894652c8014697215537c33603913b1",
+    "attribution": "&copy; 2011&ndash;2026 The Bootstrap Authors<br>\n      Code licensed under the MIT License.<br>\n      Documentation licensed under the Creative Commons Attribution License v3.0."
+  },
+  {
+    "name": "Tailwind CSS",
+    "slug": "tailwindcss",
+    "mtime": 1795054315,
+    "release": "4.3.5",
+    "home": "https://tailwindcss.com/",
+    "db_size": 2729272,
+    "sha256": "1c2b36bf28d34ed02919771ca903d199d24a30be9aba86939e746d284f8efc3d",
+    "attribution": "&copy; Tailwind Labs Inc."
+  },
+  {
+    "name": "Sass",
+    "slug": "sass",
+    "mtime": 1797101223,
+    "release": "1.109.0",
+    "home": "http://sass-lang.com/",
+    "db_size": 4332189,
+    "sha256": "2820662c5959aefa8ff851a7e07a4ecaf7ff00e0e5385984b57f472b704b50c0",
+    "attribution": "&copy; 2006&ndash;2026 the Sass team, and numerous contributors<br>\n      Licensed under the MIT License."
+  },
+  {
+    "name": "Vitest",
+    "slug": "vitest",
+    "mtime": 1796057559,
+    "release": "5.1.2",
+    "home": "https://vitest.dev/",
+    "db_size": 2529944,
+    "sha256": "5e1d57f3d8e70b765e8f524edf800cbf657ab8fae0c4d46124c5cbb5f7579e68",
+    "attribution": "&copy; 2021-Present VoidZero Inc. and Vitest contributors<br>\n      Licensed under the MIT License."
+  },
+  {
+    "name": "Jest",
+    "slug": "jest",
+    "mtime": 1796057565,
+    "release": "30.5.2",
+    "home": "https://jestjs.io/",
+    "db_size": 841611,
+    "sha256": "3d60d535a151a2bc559ed6594488d1044377345f6e05a33bde226b6b95aff53b",
+    "attribution": "&copy; 2022 Facebook, Inc.<br>\n      Licensed under the MIT License."
+  },
+  {
+    "name": "Git",
+    "slug": "git",
+    "mtime": 1795053758,
+    "release": "2.56.1",
+    "home": "https://git-scm.com/",
+    "db_size": 6334850,
+    "sha256": "5cafdc28ed2f256041b9fc36472631ba1c4f49e1508d209e4aeee252a2008fe1",
+    "attribution": "&copy; 2005&ndash;2026 Linus Torvalds and others<br>\n      Licensed under the GNU General Public License version 2."
+  },
+  {
+    "name": "PostgreSQL",
+    "slug": "postgresql~17",
+    "mtime": 1789393420,
+    "release": "17.11",
+    "home": "https://www.postgresql.org/",
+    "db_size": 8336477,
+    "sha256": "430b2b98429a122ed36d43fc8b3ddc5edd8e89238af42ab442519c7fa540adb6",
+    "attribution": "&copy; 1996&ndash;2026 The PostgreSQL Global Development Group<br>\n      Licensed under the PostgreSQL License."
+  },
+  {
+    "name": "Web APIs",
+    "slug": "dom",
+    "mtime": 1796328388,
+    "home": "https://developer.mozilla.org/en-US/docs/Web/API",
+    "db_size": 66802620,
+    "sha256": "17b28ee8035568db1f749d7459f949974e240bbfb8c327a0e8659db1e73ef28d",
+    "attribution": "&copy; 2005&ndash;2026 MDN contributors.<br>\n      Licensed under the Creative Commons Attribution-ShareAlike License v2.5 or later."
+  }
+]

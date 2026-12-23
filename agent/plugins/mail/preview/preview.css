@@ -1,0 +1,3 @@
+/* The application lives outside the preview's Vite root. */
+@import "../.local/velo/src/styles/globals.css";
+@source "../.local/velo/src";

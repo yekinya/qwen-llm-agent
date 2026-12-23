@@ -11,7 +11,7 @@ const script = () => join(process.env.QWEN4_AGENT_DIR!, 'catalog/cli.py')
 const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'"
 export const installCommand = (id: string, saveDev = false) =>
   [python, '-IB', script(), 'install', id, ...(saveDev ? ['--save-dev'] : [])].map(quote).join(' ')
-export type Candidate = {id: string; kind: string; label: string; display:string; name: string; origin: string; ref: string; catalog?: string; publisher?: string; upstream?: string}
+export type Candidate = {id: string; kind: string; label: string; display:string; name: string; origin: string; ref: string; local?:boolean; catalog?: string; publisher?: string; upstream?: string}
 export async function catalog(args: string[], signal?: AbortSignal) {
   const {stdout} = await exec(python, ['-IB', script(), ...args], {cwd:process.env.QWEN4_WORKSPACE, timeout:240_000, signal})
   return stdout.trimEnd()
@@ -29,6 +29,7 @@ export function normalizeInstallText(input: string) {
   return input.replace(/(\S)[ \t]+(을|를|은|는|으로|로)(?=\s|$)/g, '$1$2')
 }
 export function catalogRoute(raw: string) {
+  if(/(?:git|깃)\s*(?:체크\s*아웃|checkout|clone)/i.test(raw))return
   const manager = /^(npm|git|brew|npx|codex|claude)(?:으로|로)?$/i
   const nouns: Record<string,string> = {플러그인:'plugin', plugin:'plugin', 패키지:'npm', 도구:'cli', cli:'cli',
     저장소:'repo', 스킬:'skill', skill:'skill'}
@@ -66,6 +67,7 @@ export function catalogRoute(raw: string) {
 }
 // Use owner rules for the delegated package manager as well as the helper.
 export function catalogOperations(row: Candidate, saveDev = false): string[] {
+  if(row.kind==='skill'&&row.local)return [] // Local registration only runs the checked catalog helper.
   if (row.kind === 'brew') return [] // Returns an owner-terminal command.
   if (row.kind === 'npm' || row.kind === 'npx') return ['npm install --ignore-scripts --save-exact ' + (saveDev ? '--save-dev ' : '') + '-- ' + quote(row.name + '@' + row.ref)]
   return ['git init', 'git fetch --depth=1 ' + quote('https://github.com/' + row.origin + '.git') + ' ' + quote(row.ref),
@@ -74,6 +76,7 @@ export function catalogOperations(row: Candidate, saveDev = false): string[] {
 export async function catalogControl(input: string, ctx: LocalJSXCommandContext) {
   let args = input.trim().split(/\s+/).filter(Boolean)
   let display = ''
+  let registeringSkill = false
   try {
     if (args[0] === 'install') {
       const saveDev = args.at(-1) === '--save-dev'
@@ -93,6 +96,7 @@ export async function catalogControl(input: string, ctx: LocalJSXCommandContext)
       const command = installCommand(args[1]!, saveDev)
       const {checkRuleBasedPermissions, hasPermissionsToUseTool} = await import('../utils/permissions/permissions.js')
       const row: Candidate = JSON.parse(await catalog(['info-json',args[1]!], ctx.abortController.signal))
+      registeringSkill = row.kind === 'skill'
       if (saveDev && row.kind !== 'npm') return '--save-dev는 프로젝트 npm 패키지에만 사용할 수 있습니다.'
       const check = ctx.canUseTool ?? hasPermissionsToUseTool
       for (const operation of [...catalogOperations(row, saveDev), command]) {
@@ -108,6 +112,8 @@ export async function catalogControl(input: string, ctx: LocalJSXCommandContext)
     }
     if (!['install','search','list','sources','help','--help','-h'].includes(args[0] ?? 'help'))
       return '사용법 · /catalog help'
-    return display + await catalog(args, ctx.abortController.signal)
+    const message = await catalog(args, ctx.abortController.signal)
+    if (registeringSkill) (await import('../commands.js')).clearCommandsCache()
+    return display + message
   } catch (err) { return catalogError(err) }
 }

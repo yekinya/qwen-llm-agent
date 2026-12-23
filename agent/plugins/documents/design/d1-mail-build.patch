@@ -1,0 +1,11 @@
+--- a/agent/plugins/mail/build.sh
++++ b/agent/plugins/mail/build.sh
+@@ -2,8 +2,6 @@
+ # Run explicitly outside a model session. Never reset an existing source tree.
+ set -euo pipefail
+ cd "$(dirname "$0")"
+-export QWEN_AGENT_ROOT="$(cd ../.. && pwd -P)"
+-export QWEN_NODE="$(command -v node)"
+ [[ -z ${QWEN4_INSPECT_ENDPOINT:-} && -z ${QWEN4_SANDBOX_MODE:-} ]] || exit 1
+ rev=ec47a7a5095bb5deffc24e9b6812e39107508dbe
+ profile=${MAIL_PROFILE:-default}

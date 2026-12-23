@@ -1,0 +1,11 @@
+{
+  "id": "google-calendar",
+  "capability": "agenda",
+  "authorization": {"method":"oauth-desktop", "names":["구글캘린더","구글일정","googlecalendar"], "access":"캘린더 읽기 전용"},
+  "trigger": "구글\\s*(?:일정|캘린더)|google\\s*calendar",
+  "fields": [
+    "OAuth Desktop Client ID",
+    "OAuth Desktop Client Secret"
+  ],
+  "scope": "https://www.googleapis.com/auth/calendar.readonly"
+}

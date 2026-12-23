@@ -1,0 +1,6 @@
+{
+  "hangul": ["hwp","hwpx"],
+  "office": ["doc","docx","xls","xlsx","ppt","pptx","odt","ods","odp","rtf"],
+  "pdf": ["pdf"],
+  "text": ["xml","json","md","txt","csv","tsv","log"]
+}

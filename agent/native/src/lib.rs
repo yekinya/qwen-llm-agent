@@ -128,3 +128,38 @@ pub fn replacement_hunks(before: String, after: String, context: u32) -> Option<
     }
     Some(result)
 }
+
+// Darwin local sockets: never trust the pid or uid in an application message.
+#[cfg(target_os = "macos")]
+extern "C" {
+    fn getsockopt(fd: i32, level: i32, opt: i32, val: *mut i32, len: *mut u32) -> i32;
+    fn getpeereid(fd: i32, uid: *mut u32, gid: *mut u32) -> i32;
+    fn proc_pidinfo(pid: i32, flavor: i32, arg: u64, buf: *mut u64, len: i32) -> i32;
+}
+
+#[cfg(target_os = "macos")]
+#[napi]
+pub fn peer_pid(fd: i32) -> Option<i32> {
+    let (mut pid, mut len) = (0, 4);
+    // SOL_LOCAL, LOCAL_PEERPID
+    let rc = unsafe { getsockopt(fd, 0, 2, &mut pid, &mut len) };
+    (rc == 0 && len == 4 && pid > 0).then_some(pid)
+}
+
+#[cfg(target_os = "macos")]
+#[napi]
+pub fn peer_uid(fd: i32) -> Option<u32> {
+    let (mut uid, mut gid) = (0, 0);
+    let rc = unsafe { getpeereid(fd, &mut uid, &mut gid) };
+    (rc == 0).then_some(uid)
+}
+
+#[cfg(target_os = "macos")]
+#[napi]
+pub fn process_birth(pid: i32) -> Option<String> {
+    // PROC_PIDTBSDINFO, Darwin proc_bsdinfo ends in two u64 timeval fields.
+    let mut info = [0u64; 17];
+    let size = std::mem::size_of_val(&info) as i32;
+    let n = unsafe { proc_pidinfo(pid, 3, 0, info.as_mut_ptr(), size) };
+    (pid > 0 && n == size).then(|| format!("{}:{}", info[15], info[16]))
+}

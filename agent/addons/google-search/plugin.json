@@ -1,0 +1,12 @@
+{
+  "id": "google-search",
+  "capability": "search",
+  "default": true,
+  "trigger": "구글(?=에서|로|\\s*검색)|\\bgoogle\\s+search\\b",
+  "browserSearch": {
+    "url": "https://www.google.com/search",
+    "param": "q",
+    "match": "구글|\\bgoogle\\b",
+    "explicitOnly": true
+  }
+}

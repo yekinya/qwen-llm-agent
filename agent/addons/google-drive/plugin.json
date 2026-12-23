@@ -1,0 +1,11 @@
+{
+  "id": "google-drive",
+  "capability": "send",
+  "authorization": {"method":"oauth-desktop", "names":["구글드라이브","googledrive"], "access":"앱에서 선택하거나 만든 파일 관리"},
+  "trigger": "구글\\s*드라이브|google\\s*drive",
+  "fields": [
+    "OAuth Desktop Client ID",
+    "OAuth Desktop Client Secret"
+  ],
+  "scope": "https://www.googleapis.com/auth/drive.file"
+}

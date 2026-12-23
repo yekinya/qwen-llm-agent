@@ -28,7 +28,7 @@ export async function localUsageReport(args: string) {
   const mode = input ? modes[input] : 'summary'
   if (!['hour','day','week','summary'].includes(mode)) return '사용법 · /usage [hour | day | week]'
   try {
-    const {stdout} = await run('/usr/bin/python3', ['-IB', join(process.env.QWEN4_AGENT_DIR!, 'usage.py'),
+    const {stdout} = await run('/usr/bin/python3', ['-IB', join(process.env.QWEN4_AGENT_DIR!, 'core/usage.py'),
       process.env.QWEN4_WORKSPACE!, mode])
     return stdout.trimEnd()
   } catch (err) { return '사용량 이력을 읽을 수 없습니다. ' + String((err as {stderr?:string}).stderr ?? '').trim().slice(-180) }

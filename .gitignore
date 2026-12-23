@@ -32,6 +32,9 @@ coverage/
 /agent/bin/.native-build.*
 /doc/diagnostics/pickle-mvp/
 /agent/upstream/
+/agent/knowledge/.cache/
+/agent/visual/.cache/
+.obsidian/
 
 # Third-party base is supplied separately. Track only the Qwen additions.
 /agent/openclaude/**
@@ -57,3 +60,4 @@ coverage/
 !/agent/openclaude/src/utils/pasteReferences.ts
 !/agent/openclaude/src/utils/permissions/
 !/agent/openclaude/src/utils/permissions/qwenExactCommand.ts
+log/

@@ -1,0 +1,12 @@
+{
+  "id": "youtube",
+  "capability": "search",
+  "default": true,
+  "trigger": "유[튜투]브|\\byoutube\\b",
+  "browserSearch": {
+    "url": "https://www.youtube.com/results",
+    "param": "search_query",
+    "match": "유[튜투]브|\\byoutube\\b",
+    "explicitOnly": true
+  }
+}

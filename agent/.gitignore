@@ -1,0 +1,3 @@
+# The shared owner prompt is local source, outside the upstream CLI overlay.
+!/openclaude/src/components/LoginPrompt.tsx
+!/openclaude/src/commands/qwenLogin.tsx

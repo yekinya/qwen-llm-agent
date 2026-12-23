@@ -1,4 +1,5 @@
 import { platforms } from '../../../defaults/manuals/index.mjs'
+import { workflows } from '../../../defaults/manuals/workflow.mjs'
 import { allowsTestSetup } from './projectRestore.ts'
 
 export function statusRequest(input: string) {
@@ -17,10 +18,19 @@ export function requestMode(request: string): Mode {
   // keep their intake and dependency checks. Routine work stays in the caller.
   if (/^\/(?:goal|loop|check|review-changes|debug-code)\b|\bSPEC[-_]\w|(?:하위|서브|병렬|여러)\s*(?:작업|에이전트|스레드)|분담해|\b(?:subagents?|workers?|parallelize|orchestrate)\b/i.test(s) ||
       /위임해|\bdelegate\b/i.test(s) && !/\b(?:codex|gpt|chatgpt|claude|gemini|mcp|llm)\b|외부\s*모델|코덱스/i.test(s) ||
-      /아키텍처|스키마|마이그레이션|스킬|\b(?:architecture|schema|migration|skills?)\b/i.test(s) ||
+      /아키텍처|스키마|마이그레이션|\b(?:architecture|schema|migration)\b/i.test(s) ||
       /(?:구현|제작|개발|구축|리팩터|전면\s*수정|implement|develop|refactor|build).{0,45}(?:프로젝트|홈페이지|웹사이트|앱|website|application|project)|(?:프로젝트|홈페이지|웹사이트|웹\s*앱|전체|여러\s*파일).{0,50}(?:구현해|제작|개발|구축|리팩터|만들어)/i.test(s) ||
       (s.match(/^\s*\d+[.)]\s+.*(?:파일|문서|페이지|모듈|서비스).{0,22}(?:작성|생성|제작|수정|구현)/gm)?.length ?? 0) >= 2 ||
       /(?:비교해|\bcompare\b)/i.test(s) && (s.match(/\.[a-z]{1,6}\b/gi)?.length ?? 0) >= 2) return 'plan'
+  // A second, independent deliverable can justify a coordinator. Verifying
+  // one output does not on its own require starting a worker tree.
+  const lanes = workflows(s,undefined,Infinity)
+  if (lanes.includes('writing') && lanes.some(id => ['design','scene','build'].includes(id)) &&
+      /별도|각각|동시에|따로|독립|separate(?:ly)?|independently/i.test(s) &&
+      !/위임하지|혼자|직접만|설명만|방법만|do not delegate/i.test(s)) return 'plan'
+  // A skill is a prerequisite, not a separate deliverable. After installation
+  // the main thread can invoke Skill directly unless the task itself needs a plan.
+  if (/스킬|\bskills?\b/i.test(s)) return 'prepare'
   if (otherTarget(s) || /(?:설치|연동)\s*(?:여부|된|되어|상태|방법|경로|가이드|확인)|설치\s*없이|\b(?:installed|how to install)\b/i.test(s) && !/설치해|설치하|설치\s*진행/.test(s)) return 'direct'
   if (allowsTestSetup(s) || /설치|의존성\s*복원|\b(?:install|setup|npm\s+(?:i|ci|add)|pnpm add|yarn add)\b/i.test(s)) return 'prepare'
   return 'direct'

@@ -8,9 +8,66 @@ while [[ -L $source_path ]]; do
     *) source_path="$(dirname "$source_path")/$link" ;;
   esac
 done
+if [[ ${1-} == mail || ${1-} == disk ]]; then
+  exec node "$(dirname "$source_path")/../plugins/workbench.mjs" "$@"
+fi
+if [[ ${1-} == doc || ${1-} == documents ]]; then
+  shift
+  exec node "$(dirname "$source_path")/../plugins/documents/src/cli.mjs" "$@"
+fi
+if [[ ${1-} == desktop ]]; then
+  shift
+  set -- life control desktop "$@"
+fi
+if [[ ${1-} == hub ]]; then
+  shift
+  exec node "$(dirname "$source_path")/../hub/cli.mjs" "$@"
+fi
+if [[ ${1-} == life ]]; then
+  shift
+  python=/Library/Developer/CommandLineTools/usr/bin/python3
+  if [[ ! -x $python ]]; then python=/usr/bin/python3; fi
+  exec "$python" -IB "$(dirname "$source_path")/../life/cli.py" "$(node -p 'process.execPath')" "$@"
+fi
+if [[ ${1-} == browser && ${2-} == account ]]; then
+  shift 2
+  set -- secret browse "$@"
+fi
+if [[ ${1-} == secret || ${1-} == scret ]]; then
+  shift
+  python=/Library/Developer/CommandLineTools/usr/bin/python3
+  if [[ ! -x $python ]]; then python=/usr/bin/python3; fi
+  exec "$python" -IB "$(dirname "$source_path")/../private/vault.py" "$(node -p 'process.execPath')" "$@"
+fi
+if [[ ${1-} == knowledge ]]; then
+  shift
+  exec node "$(dirname "$source_path")/../knowledge/cli.mjs" "$@"
+fi
 if [[ ${1-} == diagnose ]]; then
   shift
-  exec node "$(dirname "$source_path")/../diagnose/cli.mjs" "$@"
+  exec node "$(dirname "$source_path")/../tools/diagnose/cli.mjs" "$@"
+fi
+if [[ ${1-} == browser ]]; then
+  shift
+  exec node "$(dirname "$source_path")/../visual/browser.mjs" "$@"
+fi
+if [[ ${1-} == airdrop ]]; then
+  shift
+  plugin="$(dirname "$source_path")/../plugins/airdrop"
+  [[ -x $plugin/bin/airdrop ]] || "$plugin/build.sh" >&2 || { echo "airdrop 빌드 실패 · Xcode 명령행 도구를 확인하세요" >&2; exit 1; }
+  exec "$plugin/bin/airdrop" "$@"
+fi
+if [[ ${1-} == recall ]]; then
+  shift
+  exec node "$(dirname "$source_path")/../tools/recall/recall.mjs" "$@"
+fi
+if [[ ${1-} == google ]]; then
+  shift
+  exec node "$(dirname "$source_path")/../google/cli.mjs" "$@"
+fi
+if [[ ${1-} == access ]]; then
+  shift
+  exec node "$(dirname "$source_path")/../tools/access/cli.mjs" "$@"
 fi
 if [[ ${1-} == verify ]]; then
   shift
@@ -20,7 +77,7 @@ if [[ ${1-} == manual ]]; then
   shift
   exec node "$(dirname "$source_path")/../defaults/manuals/cli.mjs" "$@"
 fi
-if [[ ${1-} == engine ]]; then
+if [[ ${1-} == engine || ${1-} == model ]]; then
   exec "$(dirname "$source_path")/../../run.sh" "$@"
 fi
 if [[ ${1-} == catalog ]]; then

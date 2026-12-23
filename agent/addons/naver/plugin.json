@@ -1,0 +1,8 @@
+{
+  "id": "naver",
+  "capability": "search",
+  "default": true,
+  "trigger": "(?:네이버|naver)\\s*(?:쇼핑|shopping|플러스\\s*스토어)",
+  "group": "shop",
+  "interactive": true
+}

@@ -49,7 +49,7 @@ diff('연속 1000줄 교체', before, lines.map((line, i) => i >= 1000 && i < 20
 
 const root = mkdtempSync(join(tmpdir(), 'agent-hook-bench-'))
 try {
-  const script = join(agent, 'events.mjs')
+  const script = join(agent, 'core/events.mjs')
   const options = {encoding: 'utf8', env: {...process.env, QWEN4_STATE_DIR:root, QWEN4_WORKSPACE:root},
     input: JSON.stringify({session_id:'bench', hook_event_name:'UserPromptSubmit'})}
   function run(executable, args) {

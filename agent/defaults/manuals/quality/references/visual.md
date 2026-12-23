@@ -3,4 +3,4 @@
 
 형태·위계, 표면·가독성, 빛·색상, 동작·반응성 순으로 “품질 점수 a/b/c/d”와 근거를 적는다. 0 미검증·누락, 1 결함, 2 의도와 기능 확인, 3 근접·상태 변화까지 일관됨. 모두 2 이상이고 오류가 없어야 통과한다. 최저 항목부터 고치고 재검사한다.
 
-[웹](website.md) · [게임](game.md) · [공간](landscape.md) · [광원](rendering.md) · [근접](detail.md)
+[촬영](browser.md) · [웹](website.md) · [2D 게임](game-flat.md) · [3D 게임](game.md) · [공간](landscape.md) · [광원](rendering.md) · [근접](detail.md)

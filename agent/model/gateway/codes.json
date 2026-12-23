@@ -1,0 +1,16 @@
+{
+  "0x00010001": {"name":"hello", "max":16384, "kinds":[0,1,3]},
+  "0x00010002": {"name":"ping", "max":1024, "kinds":[0,1,3]},
+  "0x00010003": {"name":"resume", "max":4096, "kinds":[0,1,3]},
+  "0x00010004": {"name":"auth", "max":4096, "kinds":[0,1,3]},
+  "0x00010005": {"name":"bye", "max":1024, "kinds":[0,1,3]},
+  "0x00100001": {"name":"gen.start", "max":16777216, "kinds":[0,1,3]},
+  "0x00100002": {"name":"gen.delta", "max":262144, "kinds":[1,3]},
+  "0x00100003": {"name":"gen.end", "max":65536, "kinds":[1,3]},
+  "0x00100004": {"name":"gen.cancel", "max":1024, "kinds":[0,1,3]},
+  "0x00200001": {"name":"model.status", "max":65536, "kinds":[0,1,2,3]},
+  "0x00200002": {"name":"model.control", "max":16384, "kinds":[0,1,3]},
+  "0x00200003": {"name":"model.props", "max":65536, "kinds":[0,1,3]},
+  "0x00300001": {"name":"sub", "max":4096, "kinds":[0,1,3]},
+  "0x00400001": {"name":"persona.state", "max":16384, "kinds":[0,1,3]}
+}

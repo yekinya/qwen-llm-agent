@@ -1,0 +1,8 @@
+{
+  "id": "slack",
+  "capability": "send",
+  "trigger": "슬랙|\\bslack\\b",
+  "fields": [
+    "Slack Incoming Webhook URL"
+  ]
+}

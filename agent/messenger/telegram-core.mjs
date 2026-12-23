@@ -180,6 +180,7 @@ export class TelegramCore {
     }
     if (data.session!==p.id) return null
     if (data.op==='status') return this.status(peer)
+    if (data.op==='hub-notice') return p.hubNotice('telegram',data.at)
     if (data.op==='control') return room.control(p,data.action,data.args)
     const job = p.jobs.get(data.id)
     if (job?.state!=='running' || job.key!==p.grants.get('telegram')?.key) return null

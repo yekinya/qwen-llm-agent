@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="{{from}}"/>
+      <stop offset="1" stop-color="{{to}}"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity=".32"/>
+      <stop offset=".28" stop-color="white" stop-opacity="0"/>
+      <stop offset=".78" stop-color="white" stop-opacity="0"/>
+      <stop offset="1" stop-color="white" stop-opacity=".22"/>
+    </linearGradient>
+    <filter id="shadow"><feGaussianBlur stdDeviation="12"/></filter>
+    <path id="tile" d="M382 100H642C735 100 782 100 823 121A185 185 0 0 1 903 201C924 242 924 289 924 382
+      V642C924 735 924 782 903 823A185 185 0 0 1 823 903C782 924 735 924 642 924
+      H382C289 924 242 924 201 903A185 185 0 0 1 121 823C100 782 100 735 100 642
+      V382C100 289 100 242 121 201A185 185 0 0 1 201 121C242 100 289 100 382 100Z"/>
+  </defs>
+  <use xlink:href="#tile" y="14" opacity=".19" filter="url(#shadow)"/>
+  <use xlink:href="#tile" fill="url(#face)"/>
+  <use xlink:href="#tile" fill="none" stroke="url(#rim)" stroke-width="6" transform="translate(4 4) scale(.9921875)"/>
+  <g fill="none" stroke="white" stroke-width="52" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="512" cy="366" rx="225" ry="90"/>
+    <path d="M287 366V632A225 90 0 0 0 737 632V366M287 499A225 90 0 0 0 737 499"/>
+  </g>
+  <g id="badge" transform="translate(799 801)">
+    <circle cy="4" r="65" opacity=".12"/>
+    <circle r="65" fill="white"/>
+    <use xlink:href="../logo.svg#mark" color="{{to}}" transform="translate(-48 -48) scale(.75)"/>
+  </g>
+</svg>

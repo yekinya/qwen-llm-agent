@@ -1,0 +1,10 @@
+{
+  "id": "mail",
+  "contract": "qwen-spoke/1",
+  "server": {
+    "command": "node",
+    "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/server.mjs"],
+    "env": {}
+  },
+  "default_policy": {"enabled": true, "watch": true}
+}

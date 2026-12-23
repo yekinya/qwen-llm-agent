@@ -1,0 +1,142 @@
+{
+  "default": "qwen4",
+  "gateway": {
+    "heartbeatMs": 10000,
+    "timeoutMs": 30000,
+    "resumeSec": 30,
+    "maxBufferedDeltas": 1024
+  },
+  "models": {
+    "muse-glimmer": {
+      "label": "Muse Glimmer 1.5 30B Q6_K",
+      "enabled": false,
+      "connector": {
+        "engine": "llama",
+        "alias": "muse-glimmer",
+        "socket": "muse-glimmer.sock"
+      },
+      "files": {
+        "model": "muse-glimmer/Muse-Glimmer-1.5-30B-Uncensored-Q6_K.gguf"
+      },
+      "reasoning": {
+        "transport": "template-effort",
+        "levels": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ],
+        "off": "low",
+        "default": "medium",
+        "background": "low",
+        "server": "low"
+      },
+      "aliases": [
+        "glimmer",
+        "글리머",
+        "grimmer"
+      ],
+      "memory": {
+        "solo": {
+          "context": 500000,
+          "parallel": 4,
+          "kvUnified": true,
+          "flashAttention": "auto",
+          "batch": 2048,
+          "ubatch": 512,
+          "cacheType": {
+            "k": "f16",
+            "v": "f16"
+          },
+          "speculative": {
+            "type": "ngram-mod",
+            "ngramMatch": 8
+          },
+          "sleepIdleSeconds": 300,
+          "args": []
+        },
+        "coresident": {
+          "context": 131072,
+          "parallel": 2,
+          "kvUnified": true,
+          "flashAttention": "auto",
+          "batch": 2048,
+          "ubatch": 512,
+          "cacheType": {
+            "k": "f16",
+            "v": "f16"
+          },
+          "speculative": {
+            "type": "ngram-mod",
+            "ngramMatch": 8
+          },
+          "sleepIdleSeconds": 300,
+          "args": []
+        },
+        "idleReleaseSeconds": 300,
+        "fallback": "swap"
+      }
+    },
+    "qwen4": {
+      "label": "Qwen4 35B A3B Q4_K_M",
+      "engines": [
+        "splash",
+        "llama"
+      ],
+      "legacyOptions": true,
+      "connector": {
+        "engine": "splash",
+        "alias": "qwen4",
+        "socket": "qwen4.sock"
+      },
+      "files": {
+        "model": "qwen4/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+        "mmproj": {
+          "splash": "qwen4/mmproj-Qwen4-35B-A3B-BF16.gguf",
+          "llama": "qwen4/mmproj-Qwen4-35B-A3B-Q8_0.gguf"
+        },
+        "draft": "qwen4/Qwen4-35B-A3B-DFlash2"
+      },
+      "reasoning": {
+        "transport": {
+          "splash": "openai-effort",
+          "llama": "enable-thinking"
+        },
+        "levels": [
+          "low",
+          "high",
+          "xhigh"
+        ],
+        "off": null,
+        "default": "xhigh",
+        "preset": "deep",
+        "background": null,
+        "server": "off"
+      },
+      "aliases": [
+        "qwen",
+        "큐웬"
+      ],
+      "memory": {
+        "solo": {
+          "context": 500000,
+          "parallel": {
+            "splash": 2,
+            "llama": 1
+          },
+          "sleepIdleSeconds": 300,
+          "args": []
+        },
+        "coresident": {
+          "context": 262144,
+          "parallel": 2,
+          "sleepIdleSeconds": 300,
+          "args": [],
+          "maxMemory": "30G"
+        },
+        "idleReleaseSeconds": 300,
+        "fallback": "swap"
+      }
+    }
+  }
+}

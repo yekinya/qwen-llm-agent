@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { ownerInput } from './privacy.mjs'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { InstallQuestion } from './installChoice.js'
 import { randomUUID, type UUID } from 'node:crypto'
@@ -11,6 +12,8 @@ const key = process.env.QWEN4_MESSENGER_KEY
 // Shell tools and plugins launched as subprocesses do not inherit the control credential.
 delete process.env.QWEN4_MESSENGER_KEY
 delete process.env.QWEN4_MESSENGER_PORT
+/** True when the gateway started this CLI and can start it again (/reload). */
+export const underGateway = () => !!(port && key)
 type Job = {id: UUID; session: string; enqueuedAt: number; answer?: string}
 let pending: Job | undefined
 let pollDM = process.env.QWEN4_MESSENGER_DORMANT !== '1'
@@ -151,7 +154,7 @@ export function watchMessenger(busy: () => boolean) {
       if (job && !pending) {
         const local = {id: job.id as UUID, session, enqueuedAt: Date.now()}
         pending = local
-        enqueue({mode: 'prompt', priority: 'later', messenger: true, uuid: local.id, value: job.text,
+        enqueue({mode: 'prompt', priority: 'later', messenger: true, uuid: local.id, value: await ownerInput(job.text),
           skipSlashCommands: true, onLocalResult: () => {
             if (pending === local && pending.answer === undefined) pending.answer = '로컬 설정 또는 훅에서 작업을 종료했습니다.'
           }})

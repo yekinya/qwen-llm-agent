@@ -1,5 +1,7 @@
 // The owner view is a projection. Keep tool payloads, session history and model inputs intact.
 const numbered = /^\s*(?:\*\*)?(\d{1,3})[.)]\s+/
+// Removing a bold item number leaves its closing marker; drop an unpaired one.
+const unbold = s => (s.match(/\*\*/g)?.length ?? 0) % 2 ? s.replace(/\*\*(?!.*\*\*)/, '').trim() : s
 const operation = /^\s*(?:[-*]\s+)?(?:Read|Write|Edit|Update|Glob|Grep|Bash|NotebookEdit|TaskUpdate)(?:\(|:\s|\s+\S+\/)|^\s*[+\-]{3} [ab]\//
 const problem = /실패|미완료|미검증|미확인|품질 미달|보류|중단|불가|거절|못했|필요합니다|확인하지 못|차단|못\s*(?:돌|했|실행|열)|EPERM|EACCES|blocked|failed|untested|unverified|pending/i
 const outcome = /완료|확인|생성|변경|저장|수정|통과|passed|created|verified|implemented/i
@@ -8,7 +10,7 @@ export function requestedItems(request) {
   const lines = request.split(/\r?\n/).map(s => s.trim())
   const numberedItems = lines.filter(s => numbered.test(s))
   const items = numberedItems.length ? numberedItems : lines.filter(s => /^[-*]\s+/.test(s))
-  return (items.length ? items : [request]).filter(Boolean).map(s => s.replace(numbered, '').replace(/^[-*]\s+/, '').trim().slice(0, 180))
+  return (items.length ? items : [request]).filter(Boolean).map(s => unbold(s.replace(numbered, '').replace(/^[-*]\s+/, '').trim()).slice(0, 180))
 }
 
 // A textual invocation is never executable. Exclude fenced documentation.
@@ -29,8 +31,10 @@ export function ownerReport(input, request = '', layout) {
     n + Math.max(1, Math.ceil(layout.width(line.replace(/\t/g, '        ')) / columns)), 0) : 0
   const fits = s => [...s].length <= budget && linesUsed(s) <= rows
   const lines = source.split('\n')
+  // Keep the scheduler's handoff visible even after a long model answer or a one-line request.
+  const actionLines=lines.filter(line=>line.startsWith('오너 조치 · '))
   // A single result displayed as a code block is often the entire requested answer.
-  if (/(?:한\s*줄|one line|single line)/i.test(request)) {
+  if (!actionLines.length&&/(?:한\s*줄|one line|single line)/i.test(request)) {
     const answer = /(?:최종|결과|final|result)[^\n]{0,100}\n\s*`{3}(?:text|plaintext)?\n([^\n`]{1,260})\n`{3}/i.exec(source)
     if (answer && fits(answer[1].trim())) return answer[1].trim()
   }
@@ -49,7 +53,7 @@ export function ownerReport(input, request = '', layout) {
     if (/^\s*\|/.test(line) && /^\s*\|[\s|:-]+$/.test(lines[index + 1] || '')) continue
     const match = numbered.exec(line)
     if (match) section = Number(match[1])
-    const value = line.trim().replace(/^[-*]\s+/, '').replace(numbered, '').trim()
+    const value = unbold(line.trim().replace(/^[-*]\s+/, '').replace(numbered, '').trim())
     for (const sentence of (value.length > 300 ? value.split(/(?<=[.!?。！？])\s+/u) : [value])) {
       if (!sentence || seen.has(sentence) || /^[|+:=-]+$/.test(sentence)) continue
       seen.add(sentence)
@@ -72,6 +76,10 @@ export function ownerReport(input, request = '', layout) {
     if (line) report.push(line)
   }
   const perItem = Math.max(12, Math.min(270, Math.floor(Math.min(budget, rows * columns / 2) / count) - 2))
+  for(const action of actionLines.slice(0,4)){
+    append(action,220)
+    for(const fact of facts)if(fact.value===action)chosen.add(fact)
+  }
   for (const [index, item] of requirements.entries()) {
     if (index >= Math.min(rows, 100)) break
     const words = item.toLowerCase().match(/[\p{L}\d_.-]{2,}/gu) || []

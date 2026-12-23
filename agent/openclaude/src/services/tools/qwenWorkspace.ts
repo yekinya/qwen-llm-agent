@@ -12,6 +12,18 @@ export function isQwenMainReference(path: string): boolean {
   return !isAbsolute(ref) && !['..', '.agent', '.agent-local', '.git', '.qwen-local', '.qwen-worktrees'].includes(top)
 }
 
+/** A file tool writing outside the project. In full access this is the one write the owner still confirms. */
+export function writesOutsideWorkspace(tool: string, input: Record<string, unknown>): boolean {
+  const root = process.env.QWEN4_WORKSPACE
+  if (!root || !['Edit', 'Write', 'NotebookEdit'].includes(tool)) return false
+  const target = input.file_path ?? input.notebook_path ?? input.filePath ?? input.path
+  if (typeof target !== 'string' || !target) return false
+  return getPathsForPermissionCheck(expandPath(target)).some(path => {
+    const local = relative(root.normalize('NFC'), path.normalize('NFC'))
+    return local === '..' || local.startsWith('..' + sep) || isAbsolute(local)
+  })
+}
+
 export function validateQwenWorkspace(
   tool: string,
   input: { notebook_path?: string; filePath?: string; file_path?: string; path?: string; pattern?: string },
