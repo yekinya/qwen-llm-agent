@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen4 로컬 에이전트 하네스 · 아키텍처 분석과 실측 보고서</title>
+<style>
+:root{
+  --paper:#f6f4ef; --surface:#fffdf9; --sunk:#efece4; --line:#ddd8cc; --line-strong:#b9b2a2;
+  --ink:#1d1b17; --ink-2:#4a463d; --ink-3:#7a7466;
+  --accent:#0f6b5c; --accent-soft:#dcebe6; --warn:#a4520c; --warn-soft:#f6e6d3; --bad:#9c2f2f; --bad-soft:#f5dede;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --paper:#16171a; --surface:#1d1f23; --sunk:#232529; --line:#33363c; --line-strong:#4b4f57;
+    --ink:#ecebe6; --ink-2:#bdbbb2; --ink-3:#8b897f;
+    --accent:#5cc4b0; --accent-soft:#18332e; --warn:#e2a35d; --warn-soft:#3a2b17; --bad:#e58a8a; --bad-soft:#3a1f1f; }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.72 var(--sans);word-break:keep-all;overflow-wrap:anywhere}
+a{color:var(--accent);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
+.shell{display:grid;grid-template-columns:minmax(0,1fr);max-width:1380px;margin:0 auto;padding:0 clamp(1rem,4vw,2.5rem)}
+@media (min-width:1180px){.shell{grid-template-columns:216px minmax(0,1fr);gap:3rem}}
+nav.toc{display:none}
+@media (min-width:1180px){
+  nav.toc{display:block;position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:2.5rem 0 2rem;font-size:.86rem}
+  nav.toc strong{display:block;font-size:.72rem;letter-spacing:.12em;color:var(--ink-3);margin-bottom:.8rem}
+  nav.toc ol{list-style:none;margin:0;padding:0;counter-reset:t}
+  nav.toc li{counter-increment:t}
+  nav.toc a{display:flex;gap:.6rem;padding:.3rem 0;color:var(--ink-2);text-decoration:none;line-height:1.4}
+  nav.toc a::before{content:counter(t,decimal-leading-zero);font:500 .72rem var(--mono);color:var(--ink-3);padding-top:.15rem}
+  nav.toc a:hover{color:var(--accent)}
+}
+header.top{padding:clamp(2.5rem,7vw,5rem) 0 2rem;border-bottom:1px solid var(--line)}
+.kicker{font:500 .76rem var(--mono);letter-spacing:.1em;color:var(--accent);text-transform:uppercase}
+h1{font-size:clamp(1.9rem,4.6vw,3rem);line-height:1.2;letter-spacing:-.02em;margin:.7rem 0 1rem;font-weight:700}
+.lede{font-size:1.1rem;color:var(--ink-2);max-width:44rem;margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;margin-top:1.4rem;font:.8rem var(--mono);color:var(--ink-3)}
+section{padding:3rem 0 1rem;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:0}
+h2{font-size:1.55rem;letter-spacing:-.015em;line-height:1.3;margin:0 0 .4rem;font-weight:700}
+h2 .n{font:500 .8rem var(--mono);color:var(--accent);display:block;margin-bottom:.35rem;letter-spacing:.08em}
+h3{font-size:1.08rem;margin:2.2rem 0 .5rem;font-weight:650}
+p{margin:.7rem 0;max-width:46rem}
+.sub{color:var(--ink-2);max-width:46rem;margin:0 0 1.4rem}
+ul,ol{max-width:46rem;padding-left:1.25rem;margin:.6rem 0}
+li{margin:.3rem 0}
+code{font:.86em var(--mono);background:var(--sunk);padding:.1em .35em;border-radius:4px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:.8rem;margin:1.6rem 0}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem}
+.tile b{display:block;font:650 1.65rem/1.15 var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.tile b small{font-size:.55em;font-weight:500;color:var(--ink-3);margin-left:.2em}
+.tile span{display:block;font-size:.8rem;color:var(--ink-2);margin-top:.35rem;line-height:1.45}
+.tile.good b{color:var(--accent)} .tile.warn b{color:var(--warn)}
+.tw{overflow-x:auto;margin:1.1rem 0 1.4rem;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.88rem;line-height:1.5;min-width:560px}
+th,td{padding:.6rem .85rem;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+th{font-size:.74rem;letter-spacing:.04em;color:var(--ink-3);font-weight:600;background:var(--sunk);white-space:nowrap}
+td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.k{font-weight:600;white-space:nowrap}
+.tag{display:inline-block;font:600 .7rem var(--sans);padding:.12rem .5rem;border-radius:99px;white-space:nowrap}
+.tag.ok{background:var(--accent-soft);color:var(--accent)} .tag.part{background:var(--warn-soft);color:var(--warn)} .tag.no{background:var(--bad-soft);color:var(--bad)}
+.note{border-left:3px solid var(--accent);background:var(--surface);padding:.9rem 1.1rem;border-radius:0 8px 8px 0;margin:1.2rem 0;max-width:46rem;font-size:.93rem}
+.note.warn{border-color:var(--warn)}
+.note b{font-weight:650}
+figure{margin:1.4rem 0 1.8rem}
+figure .frame{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1.2rem;overflow-x:auto}
+figcaption{font-size:.84rem;color:var(--ink-2);margin-top:.6rem;max-width:46rem}
+pre.mermaid{margin:0;text-align:center;font:.8rem var(--mono);color:var(--ink-3);white-space:pre;min-width:520px}
+pre.mermaid svg{max-width:100%;height:auto}
+.bars{display:grid;gap:.55rem;margin:1rem 0 1.4rem;max-width:46rem}
+.bar{display:grid;grid-template-columns:9.5rem 1fr 4.6rem;gap:.7rem;align-items:center;font-size:.84rem}
+.bar i{display:block;height:.85rem;border-radius:3px;background:var(--line-strong);min-width:2px}
+.bar.after i{background:var(--accent)}
+.bar em{font:500 .82rem var(--mono);font-style:normal;text-align:right}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin:1.2rem 0}
+.shot{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.shot .view{max-height:420px;overflow:auto;background:var(--sunk)}
+.shot img{display:block;width:100%;height:auto}
+.shot figcaption{padding:.7rem .9rem;margin:0;font-size:.82rem}
+.two{display:grid;gap:1.2rem;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin:1rem 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1.1rem 1.2rem}
+.card h4{margin:0 0 .4rem;font-size:.98rem}
+.card p,.card ul{font-size:.9rem;margin:.4rem 0}
+footer{padding:2.5rem 0 4rem;color:var(--ink-3);font-size:.82rem}
+</style>
+</head>
+<body>
+<div class="shell">
+<nav class="toc" aria-label="목차">
+  <strong>목차</strong>
+  <ol>
+    <li><a href="#summary">요약</a></li>
+    <li><a href="#process">프로세스 구성</a></li>
+    <li><a href="#sequence">요청 한 건의 호출 순서</a></li>
+    <li><a href="#state">작업 상태 기계</a></li>
+    <li><a href="#cache">프롬프트 구성과 캐시</a></li>
+    <li><a href="#context">컨텍스트 길이 최적점</a></li>
+    <li><a href="#speed">속도 실측</a></li>
+    <li><a href="#manuals">매뉴얼·위키 구조</a></li>
+    <li><a href="#knowledge">지식 데이터 구성</a></li>
+    <li><a href="#validity">매뉴얼 접근의 유효성</a></li>
+    <li><a href="#e2e">실제 과제 실측</a></li>
+    <li><a href="#fixes">발견한 결함과 수정</a></li>
+    <li><a href="#cline">Cline·Roo Code 대비</a></li>
+    <li><a href="#methods">품질을 더 올릴 방법</a></li>
+    <li><a href="#roadmap">로드맵</a></li>
+    <li><a href="#appendix">변경 파일과 한계</a></li>
+    <li><a href="#loop">2차 점검 · 질문·중단·훅·플러그인</a></li>
+    <li><a href="#sandbox">3차 · 샌드박스와 오너 승인 실행</a></li>
+    <li><a href="#flow">4차 · 브라우저 흐름 테스트, 지식 저장 위치, YOLO</a></li>
+    <li><a href="#access">5차 · 사이트 로그인, 원격 접속, /reload</a></li>
+  </ol>
+</nav>
+<main>
+<header class="top">
+  <div class="kicker">Architecture review · measured</div>
+  <h1>Qwen4 로컬 에이전트 하네스<br>아키텍처 분석과 실측 보고서</h1>
+  <p class="lede">가장 큰 비효율은 모델이나 컨텍스트 길이가 아니라 <b>매 턴 바뀌는 시스템 프롬프트가 서버 캐시를 무효화하던 구조</b>였습니다. 이를 포함해 결함 7건을 고쳤고, 같은 과제를 수정 전후로 실행해 확인했습니다.</p>
+  <div class="meta"><span>측정일 2026-12-17</span><span>Apple M5 Pro · 64GB</span><span>Splash 1.8.1 · Qwen4-35B-A3B Q4_K_M</span><span>컨텍스트 500,000 · 2 레인</span></div>
+</header>
+
+<section id="summary">
+  <h2><span class="n">01</span>요약</h2>
+  <div class="tiles">
+    <div class="tile good"><b>134<small>tok/s</small></b><span>디코드 평균(누적 67만 토큰). 컨텍스트 9K~388K에서 135~159로 거의 일정</span></div>
+    <div class="tile"><b>2.0~2.8K<small>tok/s</small></b><span>프리필(캐시 없이 읽기). 130K를 새로 읽으면 약 60초</span></div>
+    <div class="tile warn"><b>40<small>%</small></b><span>과거 로그에서 캐시 무효화로 낭비된 모델 시간 비중(4,217초 / 10,504초)</span></div>
+    <div class="tile good"><b>114→22<small>초</small></b><span>웹 과제의 첫 토큰 대기 합계, 수정 전→후</span></div>
+    <div class="tile good"><b>52/55</b><span>컨텍스트 길이별 편집 정확도 시험. 388K에서도 9/9</span></div>
+    <div class="tile good"><b>246/246</b><span>수정 후 전체 테스트 통과(49개 파일, 회귀 테스트 6건 추가 포함)</span></div>
+  </div>
+  <h3>결론 여섯 가지</h3>
+  <ol>
+    <li><b>컨텍스트 길이는 정확도의 병목이 아닙니다.</b> 9K부터 388K까지 편집 정확도와 디코드 속도가 유지됐습니다. 비용을 결정하는 것은 길이가 아니라 "프롬프트 앞부분이 바뀌는가"입니다.</li>
+    <li><b>가장 큰 비효율은 캐시 무효화였습니다.</b> 매뉴얼·복구 정책·턴 예산을 시스템 프롬프트에 넣어 턴마다 바꾸면서 대화 전체를 다시 읽었습니다. 바뀐 안내를 대화 끝에 덧붙이는 방식으로 고쳤습니다.</li>
+    <li><b>매뉴얼은 모델이 틀리는 지점에서만 품질을 올립니다.</b> 2D 게임에서는 지침이 결과물에 그대로 반영됐습니다. 웹 랜딩 페이지는 매뉴얼을 꺼도 화면 품질이 같았고 시간만 두 배 가까이 걸렸습니다. 이력 데이터는 12/15 이후 41건뿐이고 검색 피드백은 0건이라 장기 효과는 아직 판단할 수 없습니다.</li>
+    <li><b>하네스 자체의 오작동이 품질을 깎고 있었습니다.</b> Edit 2회 실패 후 파일 전체 편집 차단, 2D 게임을 웹사이트로 분류, 2D 게임에 WebGL 요구, 코드 속 숫자를 전화번호로 마스킹 등입니다.</li>
+    <li><b>자기 채점은 신뢰할 수 없습니다.</b> 여덟 번의 실행에서 자기 채점은 3/3/3/3에서 3/2/3/2 사이였지만 깨진 SVG, HUD 겹침, 외국어 토큰 혼입이 실제 화면에 있었습니다. 생성과 평가를 분리해야 합니다.</li>
+    <li><b>Cline·Roo의 계획/위임/브라우저 검증은 잘 이식됐고</b>, 편집 직후 자동 진단, 편집 실패 내성, 코드베이스 인덱스는 빠져 있습니다. 병렬 워커는 이 장비에서 속도 이득이 없습니다(두 레인의 합산 처리량이 단독과 같음).</li>
+  </ol>
+  <div class="note warn"><b>읽을 때 주의.</b> 실제 과제 실행은 조건마다 1회씩입니다. 캐시·대기 시간처럼 기계적으로 정해지는 수치는 믿을 수 있지만, 총 소요 시간과 결과물의 미감은 모델의 실행마다 달라집니다. 해당 항목에는 따로 표시했습니다.</div>
+</section>
+
+<section id="process">
+  <h2><span class="n">02</span>프로세스 구성</h2>
+  <p class="sub">추론 서버 하나를 CLI와 하위 에이전트가 함께 씁니다. 쓰기 권한은 샌드박스로 작업 폴더에 한정되고, 화면 검사와 세션 기록은 샌드박스 밖에서 동작합니다.</p>
+  <figure>
+    <div class="frame"><pre class="mermaid">
+flowchart TB
+  owner(["오너 · 터미널"])
+  subgraph host["호스트 프로세스 · 샌드박스 밖"]
+    launcher["qwen 실행기<br/>bin/qwen · core/launch.mjs"]
+    recorder["세션 기록 프로세스<br/>이력 · 지식 노트 게시"]
+    visual["화면 검사 서비스<br/>headless Chrome"]
+    splash[("Splash 1.8.1 · :40401<br/>Qwen4 + DFlash2 초안 모델")]
+  end
+  subgraph box["macOS Seatbelt 샌드박스"]
+    cli["OpenClaude 번들 cli.mjs<br/>query 루프 · taskReview · 도구"]
+    know["지식 프로세스 · fork + IPC<br/>knowledge/cli.mjs"]
+    workers["하위 에이전트<br/>같은 프로세스 · 독립 컨텍스트"]
+  end
+  subgraph store["저장소"]
+    defaults[/"agent/defaults<br/>manuals · wiki · skills"/]
+    index[("index.sqlite<br/>FTS5 + e5 벡터")]
+    session[/".agent<br/>세션 · 이력 · threads"/]
+  end
+  owner --> launcher --> cli
+  launcher -. "기동 · 재사용" .-> splash
+  cli -- "POST /v1/chat/completions" --> splash
+  cli -- "lookup" --> know
+  know --> index
+  know --> defaults
+  cli -- "PlanWork · Agent" --> workers
+  workers -- "2 레인 공유" --> splash
+  cli -- "qwen verify · capture" --> visual
+  cli --> session
+  recorder --> session
+    </pre></div>
+    <figcaption>모델 호출은 모두 Splash의 한 엔드포인트로 모입니다. 메인과 하위 에이전트가 레인 2개를 나눠 쓰므로, 한쪽의 긴 프리필이 다른 쪽의 응답을 늦춥니다.</figcaption>
+  </figure>
+  <div class="tw"><table>
+    <tr><th>구성 요소</th><th>역할</th><th>분석 결과</th></tr>
+    <tr><td class="k">실행기</td><td>서버 확인, 환경 변수와 시스템 프롬프트 구성, 샌드박스 진입</td><td>문제 없음. 기본 지침 약 5.9K 토큰이 모든 요청의 고정 머리가 됩니다.</td></tr>
+    <tr><td class="k">query 루프</td><td>모델 호출, 도구 실행, 자동 압축</td><td>캐시 무효화의 발생 지점이었습니다(05절). 수정했습니다.</td></tr>
+    <tr><td class="k">taskReview</td><td>요청 분류, 강제 도구, 품질 게이트, 평가 기록</td><td>1,100행 단일 파일에 상태 필드 수십 개와 한/영 정규식 라우팅이 모여 있습니다. 동작은 하지만 변경 비용이 큽니다.</td></tr>
+    <tr><td class="k">지식 프로세스</td><td>매뉴얼 선택, 위키 검색(FTS5 + 임베딩)</td><td>검색 품질은 양호합니다. 평가 피드백이 쌓이지 않습니다(09절).</td></tr>
+    <tr><td class="k">mainRecovery</td><td>실패 분류, 반복 차단, 재시도 예약</td><td>편집 실패를 파일 단위로 묶어 과잉 차단했습니다. 수정했습니다.</td></tr>
+    <tr><td class="k">화면 검사</td><td>캡처, 오류 수집, 종류별 자동 검사</td><td>2D 게임과 폼 입력을 검사하지 못했습니다. 수정했습니다.</td></tr>
+  </table></div>
+</section>
+
+<section id="sequence">
+  <h2><span class="n">03</span>요청 한 건의 호출 순서</h2>
+  <p class="sub">수정 후 기준입니다. 6~7번이 이번에 바뀐 부분으로, 안내가 바뀌었을 때만 대화 끝에 메시지 하나가 추가됩니다.</p>
+  <figure>
+    <div class="frame"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant O as 오너
+  participant Q as query 루프
+  participant T as taskReview
+  participant K as 지식 프로세스
+  participant M as Splash · Qwen4
+  participant X as 도구
+  participant R as mainRecovery
+  participant V as 화면 검사
+  O->>Q: 요청
+  Q->>T: currentTask · nextAction
+  T-->>Q: 강제 도구 또는 없음
+  Q->>K: taskKnowledge · 요청 · 활동 · 단계
+  K-->>Q: 매뉴얼 4,100자 이내 + 위키 본문 2,200자 이내
+  Q->>T: policyUpdate · 바뀐 부분만 계산
+  T-->>Q: 안내 메시지 · 변화 없으면 생략
+  Q->>M: 고정 시스템 프롬프트 + 도구 + 대화 + 안내
+  M-->>Q: 사고 + 도구 호출
+  Q->>R: before · 같은 호출 반복인지 확인
+  Q->>X: Read · Edit · Bash
+  X-->>Q: 결과
+  Q->>T: 결과 기록 · 활동 신호 갱신
+  T->>R: result · 실패 분류와 복구 예약
+  loop 완료 조건까지
+    Q->>M: 다음 턴 · 앞부분 동일하므로 캐시 재사용
+  end
+  T->>V: 화면 변경 뒤 자동 검사
+  V-->>T: 캡처 + 콘솔 · 네트워크 오류
+  Q-->>O: 항목별 결과 · 품질 점수 · 미검증 항목
+    </pre></div>
+    <figcaption>한 턴에 모델 호출은 한 번이고, 지식 조회는 라우팅 키가 바뀔 때만 다시 실행됩니다.</figcaption>
+  </figure>
+</section>
+
+<section id="state">
+  <h2><span class="n">04</span>작업 상태 기계</h2>
+  <p class="sub">요청은 직접 수행과 계획 수행으로 갈립니다. 이력 168건 중 계획 경로는 5건으로, 실제 사용은 대부분 직접 수행입니다.</p>
+  <figure>
+    <div class="frame"><pre class="mermaid">
+stateDiagram-v2
+  state "접수 · 분류" as intake
+  state "직접 수행" as direct
+  state "준비 · PrepareTask" as prepare
+  state "계획 · PlanWork" as plan
+  state "워커 실행" as work
+  state "메인 검토" as review
+  state "화면 검사" as visual
+  state "보고" as report
+  state "평가 기록" as evaluate
+  [*] --> intake
+  intake --> direct: 단일 작업
+  intake --> prepare: 여러 산출물 · 위임 필요
+  prepare --> plan
+  plan --> work: 작업 · 의존 · 우선순위 등록
+  work --> work: 워커당 24턴 · 동시 2개
+  work --> review: 모든 자손 인계
+  review --> plan: 실패 작업만 교정
+  review --> report
+  direct --> visual: 화면 변경 있음
+  visual --> direct: 점수 2 미만 또는 오류
+  visual --> report
+  direct --> report
+  report --> evaluate
+  evaluate --> [*]
+    </pre></div>
+    <figcaption>품질 게이트는 화면 검사와 보고 사이에 있습니다. 모델이 "미검증"이라고 정직하게 보고하면 작업이 "오너 조치"로 끝나고 종료 코드가 1이 됩니다.</figcaption>
+  </figure>
+  <div class="note"><b>관찰.</b> 병렬 워커는 설계의 큰 부분이지만 서버 누적 통계에서 두 레인이 동시에 디코드한 배치는 전체의 2%(3,768 / 183,665)입니다. 병렬성은 지금 거의 쓰이지 않고, 07절에서 보듯 써도 처리량이 늘지 않습니다.</div>
+</section>
+
+<section id="cache">
+  <h2><span class="n">05</span>프롬프트 구성과 캐시</h2>
+  <p class="sub">Splash는 요청의 앞부분이 이전 요청과 같은 지점까지만 재사용합니다. 앞에서 한 글자가 바뀌면 그 뒤를 모두 다시 읽습니다.</p>
+  <figure>
+    <div class="frame"><pre class="mermaid">
+flowchart TB
+  subgraph before["수정 전 · 턴마다 앞부분이 바뀜"]
+    direction LR
+    b1["기본 지침 + 도구<br/>약 5.9K · 고정"] --> b2["정책 블록<br/>매뉴얼 · 복구 · 턴 예산<br/>수시로 변경"] --> b3["대화 이력<br/>수만~수십만 토큰<br/>전부 다시 읽음"]
+  end
+  subgraph after["수정 후 · 앞부분 고정"]
+    direction LR
+    a1["기본 지침 + 도구<br/>고정"] --> a2["대화 이력<br/>캐시 재사용"] --> a3["안내 메시지<br/>바뀐 부분만 덧붙임"]
+  end
+  before ~~~ after
+  style b2 fill:#f5dede,stroke:#9c2f2f,color:#1d1b17
+  style b3 fill:#f5dede,stroke:#9c2f2f,color:#1d1b17
+  style a3 fill:#dcebe6,stroke:#0f6b5c,color:#1d1b17
+    </pre></div>
+    <figcaption>정책 블록이 바뀌던 원인: 활동 신호(코드/빌드)에 따른 매뉴얼 교체, 도구 오류마다 켜졌다 꺼지는 실패 플래그, 워커의 남은 턴 수, 코디네이터 현황.</figcaption>
+  </figure>
+  <h3>과거 로그에서 확인한 규모</h3>
+  <div class="tw"><table>
+    <tr><th>항목</th><th class="num">값</th><th>설명</th></tr>
+    <tr><td>분석한 요청</td><td class="num">1,869</td><td>server.log 전체</td></tr>
+    <tr><td>캐시 무효화 요청</td><td class="num">65</td><td>32K 이상인데 재사용이 50% 미만. 재사용 지점이 5,920~7,488토큰에 고정</td></tr>
+    <tr><td>그 요청들의 프리필 시간</td><td class="num">4,217초</td><td>전체 프리필 5,145초의 82%</td></tr>
+    <tr><td>전체 디코드 시간</td><td class="num">5,359초</td><td>프리필 낭비가 전체 모델 시간의 약 40%</td></tr>
+    <tr><td>한 턴 최대 대기</td><td class="num">130~385초</td><td>300~400K 컨텍스트에서 연속 발생한 구간</td></tr>
+  </table></div>
+  <h3>수정 후 같은 과제에서</h3>
+  <div class="bars" role="img" aria-label="첫 토큰 대기 합계 비교: 웹 과제 114초에서 22초, 게임 과제 262초에서 18초">
+    <div class="bar"><span>웹 · 수정 전</span><i style="width:43.7%"></i><em>114.4초</em></div>
+    <div class="bar after"><span>웹 · 수정 후</span><i style="width:8.3%"></i><em>21.7초</em></div>
+    <div class="bar"><span>게임 · 수정 전</span><i style="width:100%"></i><em>261.9초</em></div>
+    <div class="bar after"><span>게임 · 수정 후</span><i style="width:6.9%"></i><em>18.1초</em></div>
+  </div>
+  <p>캐시 없이 읽은 토큰 비율은 11%에서 3%로 줄었고, 12K 이상에서 재사용이 절반에 못 미친 요청은 웹 6회→1회, 게임 12회→0회입니다. 이 효과는 대화가 길수록 커집니다.</p>
+  <div class="note"><b>남은 무효화 원인.</b> 강제 도구나 워커 권한에 따라 도구 목록이 바뀌면 여전히 앞부분이 달라집니다. 루트 코디네이터의 계획 단계는 짧은 투영 대화를 쓰므로 기존 방식을 유지했습니다.</div>
+</section>
+
+<section id="context">
+  <h2><span class="n">06</span>컨텍스트 길이 최적점</h2>
+  <p class="sub">실제 에이전트 대화 형태(파일 Read 결과가 쌓인 기록)를 길이별로 만들고, 앞·중간·뒤에 있는 파일의 숫자 상수 하나를 고치게 했습니다. 대화 초반에 준 규칙(특정 주석 덧붙이기)을 지키는지도 함께 봤습니다. 사고는 xhigh, 예산 2,048입니다.</p>
+  <div class="tw"><table>
+    <tr><th class="num">컨텍스트</th><th class="num">시도</th><th class="num">성공</th><th class="num">규칙 준수</th><th class="num">디코드 중앙값</th><th class="num">캐시 없이 읽는 시간</th></tr>
+    <tr><td class="num">8.9K</td><td class="num">4</td><td class="num">4</td><td class="num">4</td><td class="num">151 tok/s</td><td class="num">3.1초</td></tr>
+    <tr><td class="num">17.2K</td><td class="num">7</td><td class="num">7</td><td class="num">7</td><td class="num">159</td><td class="num">6.0초</td></tr>
+    <tr><td class="num">33.1K</td><td class="num">9</td><td class="num">8</td><td class="num">8</td><td class="num">152</td><td class="num">약 13초</td></tr>
+    <tr><td class="num">63.4K</td><td class="num">8</td><td class="num">6</td><td class="num">6</td><td class="num">150</td><td class="num">약 26초</td></tr>
+    <tr><td class="num">130.3K</td><td class="num">9</td><td class="num">9</td><td class="num">9</td><td class="num">147</td><td class="num">약 57초</td></tr>
+    <tr><td class="num">257.1K</td><td class="num">9</td><td class="num">9</td><td class="num">9</td><td class="num">157</td><td class="num">약 115초</td></tr>
+    <tr><td class="num">387.6K</td><td class="num">9</td><td class="num">9</td><td class="num">9</td><td class="num">135</td><td class="num">약 190초</td></tr>
+  </table></div>
+  <p>실패 3건은 모두 대상이 대화 앞쪽에 있던 경우이고, 파일을 못 찾은 것이 아니라 편집 대신 확인 질문이나 반론을 글로 답한 경우입니다. 위치별 성공은 앞 16/19, 중간 19/19, 뒤 17/17입니다.</p>
+  <h3>권고</h3>
+  <div class="tw"><table>
+    <tr><th>대상</th><th>현재</th><th>권고</th><th>근거</th></tr>
+    <tr><td class="k">호출당 입력</td><td>중앙값 21.9K, p90 255K</td><td>상한을 두지 않음. 앞부분 고정이 우선</td><td>길이에 따른 정확도·속도 저하가 측정되지 않음</td></tr>
+    <tr><td class="k">하위 에이전트</td><td>중앙값 16.4K, 최대 29K</td><td>현 수준 유지(32K 이내)</td><td>새 컨텍스트라 매번 캐시 없이 읽음. 32K면 약 13초</td></tr>
+    <tr><td class="k">자동 압축 시작</td><td>376K(창의 90%)</td><td>200~256K로 낮추기를 검토</td><td>캐시가 한 번 깨지면 376K 재독에 3분. 387K 시험 중 메모리 압력 경고. 요약 호출도 전체를 읽음</td></tr>
+    <tr><td class="k">평가 임계값</td><td>호출당 12K 초과 시 경고</td><td>48K 또는 창의 15%로 수정함</td><td>기존 값은 작업의 54%(90/168)에 같은 조언을 붙여 다음 작업에 되먹임</td></tr>
+  </table></div>
+  <div class="note warn"><b>한계.</b> 이 시험은 "긴 기록에서 정확한 위치를 찾아 한 줄을 고치는" 능력을 잽니다. 여러 파일에 걸친 설계 판단이 388K에서도 유지되는지는 보여 주지 못합니다. 자동 압축 값은 바꾸지 않았습니다.</div>
+</section>
+
+<section id="speed">
+  <h2><span class="n">07</span>속도 실측</h2>
+  <div class="tw"><table>
+    <tr><th>지표</th><th class="num">값</th><th>조건</th></tr>
+    <tr><td>디코드 속도 · 누적 평균</td><td class="num">133.8 tok/s</td><td>673,497토큰. 초안 모델 채택률 35.4%</td></tr>
+    <tr><td>디코드 속도 · 시험 범위</td><td class="num">116~209 tok/s</td><td>컨텍스트 9K~388K, 출력 100토큰 이상</td></tr>
+    <tr><td>프리필 속도 · 누적 평균</td><td class="num">2,103 tok/s</td><td>1,076만 토큰</td></tr>
+    <tr><td>프리필 속도 · 깊이별</td><td class="num">2,750 → 1,955 tok/s</td><td>0~9K 구간에서 257~388K 구간으로 갈수록 느려짐</td></tr>
+    <tr><td>첫 토큰 대기 · 캐시 적중</td><td class="num">0.1초</td><td>387K에서도 동일</td></tr>
+    <tr><td>첫 토큰 대기 · 누적</td><td class="num">p50 0.24초 · p95 6.1초</td><td>p99 구간이 캐시 무효화(최대 191초)</td></tr>
+    <tr><td>유휴 후 가중치 복원</td><td class="num">약 3초</td><td>300초 유휴 뒤 첫 요청</td></tr>
+    <tr><td>디코드 · 코드 생성</td><td class="num">157 tok/s</td><td>사고 끔, 700토큰 단독 요청</td></tr>
+    <tr><td>디코드 · 한국어 산문</td><td class="num">99 tok/s</td><td>같은 조건. 초안 모델 채택률이 낮아 코드보다 느림</td></tr>
+    <tr><td>2건 동시 요청의 합산 처리량</td><td class="num">150~157 tok/s</td><td>코드 기준. 단독과 같음. 벽시계 시간은 4.5초에서 9초로 두 배</td></tr>
+  </table></div>
+  <div class="note"><b>두 레인은 처리량을 늘리지 않습니다.</b> 요청 두 개를 동시에 보내면 각자 절반 속도로 진행돼 합산 처리량이 단독과 같습니다(산문도 98~107 tok/s로 동일). 하위 에이전트 병렬 실행의 이점은 속도가 아니라 컨텍스트 분리뿐이고, 워커마다 새 컨텍스트를 캐시 없이 읽는 비용이 더해집니다.</div>
+  <p>출력 토큰은 호출당 중앙값 171, p90 878입니다. 디코드 134 tok/s에서 한 턴의 생성은 대개 1~7초이고, 수정 전에는 캐시가 깨진 턴 하나가 그 수십 배를 썼습니다. 정확도를 우선한다는 방침에서 보면 사고 예산(2,048)을 줄일 이유가 없습니다. 시험에서 사고에 쓴 토큰은 평균 320~660이었습니다.</p>
+</section>
+
+<section id="manuals">
+  <h2><span class="n">08</span>매뉴얼·위키 구조</h2>
+  <p class="sub">매뉴얼은 "지금 무엇을 어떤 순서로"를, 위키는 "왜, 어떤 기준으로"를 담습니다. 둘 다 요청 문장에서 정규식으로 고르고 글자 수 예산 안에서만 전달합니다.</p>
+  <figure>
+    <div class="frame"><pre class="mermaid">
+flowchart LR
+  req(["요청 · 활동 신호 · 실패 여부"])
+  subgraph route["선택 · 정규식 라우팅"]
+    sel["selectManuals<br/>주제 16개 + 화면 종류"]
+    wf["workflowGuide<br/>업무 유형 27개"]
+    rank["rank<br/>BM25 + 코사인"]
+  end
+  subgraph man["manuals · 55개 · 2.9만 자"]
+    skill["주제별 SKILL.md<br/>development · quality · git …"]
+    ref["references<br/>website · web-* · game · game-flat · visual …"]
+  end
+  subgraph wiki["wiki · 94개 · 8.3만 자"]
+    w1["workflows 27<br/>업무 절차 한 줄"]
+    w2["plans 9<br/>단계별 산출물 · 통과 조건"]
+    w3["practice 16<br/>구현 예제"]
+    w4["standards 17<br/>코드 · 디자인 기준"]
+    w5["books 25<br/>언어 · 프레임워크 목차"]
+  end
+  out(["프롬프트에 전달<br/>매뉴얼 4,100자 · 절차 1,490자 · 본문 2,200자"])
+  req --> sel --> skill --> ref
+  req --> wf --> w1 --> w2 --> w3
+  req --> rank
+  rank --> w3
+  rank --> w4
+  rank --> w5
+  ref --> out
+  w1 --> out
+  w3 --> out
+  w4 --> out
+    </pre></div>
+    <figcaption>한 요청에 실제로 전달되는 분량은 2,000~4,000자입니다. 30K 토큰 호출의 5~10% 수준이라 컨텍스트 부담은 작습니다.</figcaption>
+  </figure>
+  <div class="tw"><table>
+    <tr><th>묶음</th><th class="num">파일</th><th class="num">글자 수</th><th>내용</th><th>전달 예산</th></tr>
+    <tr><td class="k">manuals</td><td class="num">55</td><td class="num">29,800</td><td>주제 16개의 절차서와 참조 문서. 화면 종류(website · game · landscape)에 따라 참조 문서를 추가</td><td>4,100자</td></tr>
+    <tr><td class="k">wiki/workflows</td><td class="num">27</td><td class="num">7,031</td><td>업무 유형별 한 줄 절차, 필요한 선행 단계, 요구 증거</td><td>1,490자</td></tr>
+    <tr><td class="k">wiki/plans</td><td class="num">9</td><td class="num">14,654</td><td>단계마다 산출물, 통과 조건, 미달 시 조치</td><td rowspan="4">본문 최대 4개, 합계 2,200자</td></tr>
+    <tr><td class="k">wiki/practice</td><td class="num">16</td><td class="num">20,511</td><td>CSS · HTML · JS · 테스트 등 구현 예제</td></tr>
+    <tr><td class="k">wiki/standards</td><td class="num">17</td><td class="num">18,760</td><td>코드 5종(추적성 · 응집 · 경계 · 계약 · 검수), 디자인 12종(웹 · PDF · 차트 · 색 · 타이포)</td></tr>
+    <tr><td class="k">wiki/books</td><td class="num">25</td><td class="num">22,073</td><td>언어와 프레임워크의 목차형 참고</td></tr>
+    <tr><td class="k">skills</td><td class="num">2</td><td class="num">77,320</td><td>korean-writing, unslop. 필요할 때 Skill 도구로 로드</td><td>별도</td></tr>
+  </table></div>
+  <h3>구조에 대한 평가</h3>
+  <div class="two">
+    <div class="card"><h4>잘 된 점</h4><ul>
+      <li>전달량이 작고 예산이 고정돼 있어 약한 모델의 주의를 흩뜨리지 않습니다.</li>
+      <li>plans 문서가 "산출물 · 통과 조건 · 미달 시"로 일관돼 있어 검수 기준으로 바로 쓸 수 있습니다.</li>
+      <li>웹 디자인은 업무용/소비자용을 나누고 아트 디렉션 6종 중 하나만 고르게 합니다.</li>
+    </ul></div>
+    <div class="card"><h4>약한 점</h4><ul>
+      <li>원칙 서술이 대부분이고 그대로 쓸 수 있는 예시가 적습니다. web-code.md의 코드는 CSS 6줄입니다.</li>
+      <li>게임은 3D만 있었습니다. 2D 캔버스 게임 지침을 이번에 추가했습니다.</li>
+      <li>라우팅이 정규식이라 "index.html에 게임을 만들어 줘"가 웹사이트로 분류되는 식의 오분류가 납니다.</li>
+      <li>디자인 토큰 세트, 금지 예시, 완성 화면 사례가 없습니다.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="knowledge">
+  <h2><span class="n">09</span>지식 데이터 구성</h2>
+  <p class="sub">프로젝트마다 <code>.agent-local/knowledge/index.sqlite</code>에 매뉴얼, 위키, 프로젝트 노트를 조각 단위로 색인합니다.</p>
+  <figure>
+    <div class="frame"><pre class="mermaid">
+flowchart TB
+  subgraph src["원본"]
+    m["manuals"]
+    w["wiki"]
+    n["프로젝트 노트<br/>작업에서 게시한 사실"]
+  end
+  chunk["제목 단위 조각<br/>432개"]
+  subgraph idx["index.sqlite"]
+    facet["facet<br/>분류 · 형식 · 출처 · 라벨"]
+    fts["search<br/>FTS5 전문 검색"]
+    vec["chunk<br/>multilingual-e5-small 벡터"]
+    fb["feedback<br/>실행별 가중치 · 현재 0행"]
+  end
+  q(["요청"])
+  cand["후보 약 20개"]
+  score["점수 = 관련도 × 신선도 × 중요도 × 평가"]
+  pick["선택 3~4개<br/>2,200자 이내"]
+  m --> chunk
+  w --> chunk
+  n --> chunk
+  chunk --> facet
+  chunk --> fts
+  chunk --> vec
+  q --> fts --> cand
+  q --> vec --> cand
+  facet --> score
+  fb -.-> score
+  cand --> score --> pick
+  style fb fill:#f6e6d3,stroke:#a4520c,color:#1d1b17
+    </pre></div>
+    <figcaption>평가 가중치가 점수에 들어가도록 설계돼 있지만 feedback 테이블은 세 프로젝트 모두 0행입니다. 검색 결과에도 "평가 0건"으로 표시됩니다.</figcaption>
+  </figure>
+  <div class="tw"><table>
+    <tr><th>항목</th><th class="num">값</th><th>비고</th></tr>
+    <tr><td>조각 수</td><td class="num">432</td><td>manual 72 · wiki 352 · note 8. 모두 벡터 보유</td></tr>
+    <tr><td>가장 큰 분류</td><td class="num">code.books 105</td><td>이어서 code.implementation 48, web.common 33, design.web 17, quality.verification 17, graphics.scene 16</td></tr>
+    <tr><td>디자인 관련 조각</td><td class="num">약 75</td><td>design.web · chart · pdf · foundation · color · type, web.consumer</td></tr>
+    <tr><td>게임 관련 조각</td><td class="num">1 → 2</td><td>3D 게임 1개뿐이었고 2D 게임 1개를 추가</td></tr>
+    <tr><td>피드백 행</td><td class="num">0</td><td>조사한 작업 폴더 세 곳 모두</td></tr>
+  </table></div>
+  <h3>검색 품질 확인</h3>
+  <p>랜딩 페이지 요청으로 실제 조회를 실행하면 후보 19개 중 3개가 선택되고 898자가 전달됩니다. 선택된 것은 "소비자 웹 · 프리미엄 에디토리얼", "시각 설계 · 첫인상과 정보 위계", "B2C 에디토리얼"로 요청과 정확히 맞습니다. 검색기 자체는 잘 동작합니다. 부족한 것은 검색 대상의 내용(예시의 구체성)과 사용 결과의 되먹임입니다.</p>
+</section>
+
+<section id="validity">
+  <h2><span class="n">10</span>매뉴얼 접근의 유효성</h2>
+  <p class="sub">"매뉴얼로 품질을 잡는다"는 방향이 맞는지를 이력, 라우팅, 결과물, 대조 실행으로 확인했습니다.</p>
+  <h3>이력 데이터는 버전이 섞여 있습니다</h3>
+  <div class="tw"><table>
+    <tr><th>날짜</th><th class="num">작업</th><th class="num">완료</th><th class="num">매뉴얼 기록</th><th class="num">지식 참조</th><th class="num">검사 통과</th><th class="num">도구 오류율</th></tr>
+    <tr><td>12/12</td><td class="num">34</td><td class="num">61%</td><td class="num">0%</td><td class="num">0%</td><td class="num">2</td><td class="num">3.7%</td></tr>
+    <tr><td>12/13</td><td class="num">62</td><td class="num">58%</td><td class="num">0%</td><td class="num">0%</td><td class="num">4</td><td class="num">9.5%</td></tr>
+    <tr><td>12/14</td><td class="num">31</td><td class="num">77%</td><td class="num">6%</td><td class="num">0%</td><td class="num">0</td><td class="num">13.4%</td></tr>
+    <tr><td>12/15</td><td class="num">23</td><td class="num">65%</td><td class="num">82%</td><td class="num">17%</td><td class="num">1</td><td class="num">4.2%</td></tr>
+    <tr><td>12/16</td><td class="num">13</td><td class="num">76%</td><td class="num">100%</td><td class="num">92%</td><td class="num">0</td><td class="num">3.9%</td></tr>
+    <tr><td>12/17</td><td class="num">5</td><td class="num">80%</td><td class="num">100%</td><td class="num">80%</td><td class="num">0</td><td class="num">12.8%</td></tr>
+  </table></div>
+  <p>전체 168건 가운데 "매뉴얼 0개"가 129건이라는 수치는 초기 버전의 기록 방식 때문입니다. 매뉴얼과 지식 검색이 지금 형태로 동작한 것은 12/15 이후 41건이고, 이 기간에 완료율은 58~61%에서 65~80%로 올랐습니다. 다만 과제 구성이 날마다 달라 매뉴얼의 효과라고 단정할 수 없습니다. 품질 표시가 "검사 통과"인 작업은 6일간 7건뿐이고 나머지는 모델의 자기 보고입니다.</p>
+  <h3>확인된 것과 확인되지 않은 것</h3>
+  <div class="tw"><table>
+    <tr><th>질문</th><th>판정</th><th>근거</th></tr>
+    <tr><td>요청에 맞는 문서가 선택되는가</td><td><span class="tag ok">웹은 예</span> <span class="tag part">게임은 아니었음</span></td><td>랜딩 요청에는 editorial · palette · consumer가 선택됨. 2D 게임 요청에는 웹 디자인과 3D 장면 문서가 선택됐고, 이번에 수정</td></tr>
+    <tr><td>결과물에 지침이 반영되는가</td><td><span class="tag ok">예</span></td><td>웹: 중성색 위 강조색 하나, 실제 문구, 포커스 표시, 동작 감소 대응. 게임(2D 지침 적용 후): HUD와 플레이 영역 분리, 획득 피드백, dt 상한</td></tr>
+    <tr><td>매뉴얼이 없으면 품질이 떨어지는가</td><td><span class="tag part">웹 미감은 차이 없음</span></td><td>매뉴얼과 위키를 끈 실행의 화면도 같은 수준이었음. 대신 모델 호출 101회, 664초로 매뉴얼을 켠 실행(37~60회, 246~371초)의 약 2배. 1회 비교라 단정할 수 없음</td></tr>
+    <tr><td>사용 결과가 다음 선택에 반영되는가</td><td><span class="tag no">아니오</span></td><td>feedback 0행. plan-*.json의 조언은 항상 같은 문장</td></tr>
+    <tr><td>품질 점수가 실제 품질을 반영하는가</td><td><span class="tag no">아니오</span></td><td>8회 모두 3/3/3/3에서 3/2/3/2 사이. 실제 화면에는 결함이 있었음(11절)</td></tr>
+  </table></div>
+  <div class="note"><b>판단.</b> 매뉴얼의 효과는 분야에 따라 다릅니다. 모델이 이미 잘하는 일(랜딩 페이지의 구성과 팔레트)에서는 화면 품질을 더 올리지 못했고, 헤매는 시간을 줄이는 쪽으로만 작용한 것으로 보입니다. 모델이 놓치는 구체적 사항(2D 게임의 HUD 분리, 획득 피드백, dt 상한)에서는 지침이 결과물에 그대로 나타났습니다. 따라서 "원칙을 더 쓰는 것"보다 "모델이 실제로 틀리는 지점을 찾아 구체적인 지침과 검사로 막는 것"이 맞는 방향입니다. 지금 병목은 세 가지입니다. 첫째 라우팅 오분류, 둘째 원칙만 있고 예시가 없는 내용, 셋째 자기 채점에 의존하는 검수입니다.</div>
+  <p>참고로 매뉴얼을 끈 실행에서도 기본 시스템 프롬프트, unslop 스킬, 화면 검사 게이트는 그대로 동작했습니다. 이 대조는 "매뉴얼과 위키 주입"만의 효과를 본 것입니다.</p>
+</section>
+
+<section id="e2e">
+  <h2><span class="n">11</span>실제 과제 실측</h2>
+  <p class="sub">빈 폴더에서 <code>qwen -a never -p</code>로 같은 요청을 여덟 번 실행했습니다. 웹은 "성수동 로스터리 B2C 랜딩 페이지(프리미엄 에디토리얼)", 게임은 "별똥별 줍기 2D 캔버스 아케이드"입니다.</p>
+  <div class="tw"><table>
+    <tr><th>실행</th><th class="num">시간</th><th class="num">모델 호출</th><th class="num">입력 토큰</th><th class="num">캐시 없이 읽음</th><th class="num">첫 토큰 대기 합</th><th class="num">캐시 무효화</th><th class="num">도구 오류</th></tr>
+    <tr><td class="k">웹 · 수정 전</td><td class="num">394초</td><td class="num">43</td><td class="num">1.95M</td><td class="num">11%</td><td class="num">114.4초</td><td class="num">6</td><td class="num">6</td></tr>
+    <tr><td class="k">웹 · 수정 후</td><td class="num">246초</td><td class="num">37</td><td class="num">1.55M</td><td class="num">3%</td><td class="num">21.7초</td><td class="num">1</td><td class="num">0</td></tr>
+    <tr><td class="k">웹 · 최종 빌드</td><td class="num">371초</td><td class="num">60</td><td class="num">2.56M</td><td class="num">2%</td><td class="num">26.8초</td><td class="num">1</td><td class="num">1</td></tr>
+    <tr><td class="k">웹 · 매뉴얼과 위키 끔</td><td class="num">664초</td><td class="num">101</td><td class="num">5.48M</td><td class="num">1%</td><td class="num">35.6초</td><td class="num">1</td><td class="num">1</td></tr>
+    <tr><td class="k">게임 · 수정 전</td><td class="num">768초</td><td class="num">153</td><td class="num">5.80M</td><td class="num">11%</td><td class="num">261.9초</td><td class="num">12</td><td class="num">2</td></tr>
+    <tr><td class="k">게임 · 캐시와 편집 수정</td><td class="num">261초</td><td class="num">43</td><td class="num">1.18M</td><td class="num">3%</td><td class="num">18.1초</td><td class="num">0</td><td class="num">0</td></tr>
+    <tr><td class="k">게임 · 2D 지침 추가(검사기 수정 전)</td><td class="num">486초</td><td class="num">70</td><td class="num">2.36M</td><td class="num">2%</td><td class="num">22.4초</td><td class="num">1</td><td class="num">1</td></tr>
+    <tr><td class="k">게임 · 최종</td><td class="num">437초</td><td class="num">60</td><td class="num">1.55M</td><td class="num">3%</td><td class="num">45.2초</td><td class="num">0</td><td class="num">1</td></tr>
+  </table></div>
+  <p>수정 후 여섯 번의 실행에서 캐시 무효화는 0~1회, 첫 토큰 대기 합계는 18~45초였습니다. 이 값들은 구조에서 나오므로 일관되게 줄었습니다. 총 시간은 모델이 검증을 얼마나 반복하느냐에 좌우됩니다. 수정 전 게임 실행은 코드를 1분 만에 쓰고 11분을 검증에 썼고, 2D 지침을 넣은 실행들은 스스로 테스트 하네스를 만들어 더 오래 걸렸습니다.</p>
+  <h3>결과물</h3>
+  <div class="shots">
+    <figure class="shot"><div class="view" tabindex="0"><img src="img/web-before.png" alt="수정 전 랜딩 페이지 전체 화면. 산세리프 제목과 로스팅 게이지 카드, 원두 카드 세 장, 철학, 매장 안내, 어두운 구독 영역" loading="lazy"></div><figcaption><b>웹 · 수정 전.</b> 위계와 팔레트는 안정적입니다. 히어로의 게이지 SVG가 깨져 호와 바늘이 어긋나고 카드 절반이 비어 있습니다. 자기 채점은 3/3/3/3.</figcaption></figure>
+    <figure class="shot"><div class="view" tabindex="0"><img src="img/web-after.png" alt="수정 후 랜딩 페이지 전체 화면. 명조 제목, 로스팅 곡선 차트, 원두 카드, 어두운 철학 영역, 매장 안내, 구독 영역" loading="lazy"></div><figcaption><b>웹 · 수정 후.</b> 명조 제목과 로스팅 곡선 차트로 에디토리얼 인상이 강합니다. 카드 본문에 "trung roast"라는 외국어 토큰이 섞였고, 푸터에 unslop 스킬의 저작자 표기가 들어갔습니다.</figcaption></figure>
+    <figure class="shot"><div class="view" tabindex="0"><img src="img/web-final.png" alt="최종 빌드 랜딩 페이지 전체 화면. 명조 제목에 강조색, 어두운 온도 곡선 카드, 원두 카드, 로스팅 타임라인, 약도, 구독 영역" loading="lazy"></div><figcaption><b>웹 · 최종 빌드(매뉴얼 켬).</b> 구성은 안정적입니다. 차트 라벨에 "ilk 컵", 본문에 "Taste 합니다" 같은 외국어 토큰이 섞였습니다.</figcaption></figure>
+    <figure class="shot"><div class="view" tabindex="0"><img src="img/web-nomanual.png" alt="매뉴얼을 끈 랜딩 페이지 전체 화면. 명조 제목, 로스팅 기록 카드, 원두 목록, 어두운 배치 기록 표, 약도, 구독 영역" loading="lazy"></div><figcaption><b>웹 · 매뉴얼과 위키 끔.</b> 화면 품질은 매뉴얼을 켠 실행과 구별되지 않습니다. 만드는 데 두 배 가까이 걸렸습니다.</figcaption></figure>
+    <figure class="shot"><div class="view"><img src="img/game-before.png" alt="수정 전 게임 플레이 화면. 어두운 밤하늘에 별이 떨어지고 아래에 파란 바구니, 위에 점수와 속도, 목숨 표시" loading="lazy"></div><figcaption><b>게임 · 수정 전.</b> 시작, 점수, 목숨, 게임오버, 재시작이 모두 동작합니다. 하단 안내가 플레이 영역과 겹칩니다.</figcaption></figure>
+    <figure class="shot"><div class="view"><img src="img/game-final.png" alt="최종 게임 플레이 화면. 별을 받아 플러스 10이 떠오르고 점수 패널과 목숨 패널이 분리돼 있으며 아래에 키 안내가 있다" loading="lazy"></div><figcaption><b>게임 · 최종(2D 지침 적용).</b> HUD가 플레이 영역과 분리되고 획득 시 "+10" 반응, 키 안내가 캔버스 밖에 놓였습니다. 지침의 항목이 그대로 반영됐습니다.</figcaption></figure>
+  </div>
+  <div class="note warn"><b>미감 비교의 한계.</b> 수정 후 웹 결과가 더 좋아 보이지만, 캐시와 편집 수정이 디자인을 바꿀 이유는 없습니다. 실행 간 변동으로 보는 것이 맞습니다. 확인된 사실은 "현재 빌드가 한 번에 쓸 만한 랜딩 페이지와 동작하는 게임을 4~7분에 만든다"는 것과 "매번 자잘한 결함이 한두 개 남는다"는 것입니다.</div>
+  <h3>여덟 번의 실행이 모두 종료 코드 1로 끝났습니다</h3>
+  <p>산출물은 요청을 충족했지만 모델이 "호버와 이메일 입력 후 상태는 캡처 도구로 재현하지 못해 미검증"이라고 보고하면 품질 게이트가 "오너 조치"로 판정합니다. 정직한 보고가 실패로 집계되는 구조입니다. 캡처 도구에 입력과 호버를 추가해 원인 일부를 없앴고, 종료 코드를 "실패"와 "미검증 항목 있음"으로 나누는 것은 로드맵에 넣었습니다.</p>
+</section>
+
+<section id="fixes">
+  <h2><span class="n">12</span>발견한 결함과 수정</h2>
+  <div class="tw"><table>
+    <tr><th>#</th><th>결함</th><th>근거</th><th>수정</th></tr>
+    <tr><td class="num">1</td><td class="k">턴마다 바뀌는 시스템 프롬프트</td><td>과거 모델 시간의 40% 낭비. 오늘 빌드에서도 재현</td><td>바뀐 안내만 대화 끝에 덧붙이는 <code>policyUpdate</code>. 압축이나 되감기로 안내가 사라지면 다시 전달. 같은 매뉴얼로 돌아오면 한 줄로 가리킴</td></tr>
+    <tr><td class="num">2</td><td class="k">Edit 실패 2회 후 파일 전체 편집 차단</td><td>웹 수정 전 실행에서 문자열 불일치 2회 뒤 Edit 4회 차단, 작업이 "오너 조치"로 종료</td><td>실패 키에 <code>old_string</code> 포함. 같은 파일의 다른 편집이 성공하면 이전 실패를 해소</td></tr>
+    <tr><td class="num">3</td><td class="k">편집 문자열 불일치를 "파일 누락"으로 분류</td><td>"not found"만 보고 분류해 "경로와 명령 위치 확인"이라는 틀린 조언 전달</td><td>"편집 문자열 불일치" 분류와 조언 추가</td></tr>
+    <tr><td class="num">4</td><td class="k">평가 임계값 12,000토큰</td><td>호출 중앙값이 15.5K라 작업의 54%에 같은 경고. 다음 작업의 피드백으로 되먹임</td><td>48K 또는 컨텍스트 창의 15% 중 큰 값</td></tr>
+    <tr><td class="num">5</td><td class="k">캡처 도구가 글자 입력과 호버를 못 함</td><td>폼이 있는 페이지는 항상 미검증으로 끝남</td><td><code>--type</code>, <code>--hover</code> 추가. 제어 문자 없는 80자 이내</td></tr>
+    <tr><td class="num">6</td><td class="k">2D 게임을 웹사이트로 분류, 2D 지침 없음</td><td>"index.html"이 들어가면 웹사이트로 판정. 게임 문서는 3D뿐</td><td>게임 제작 요청 판별 추가. <code>game-flat.md</code> 신설. 3D 단서가 없으면 2D 지침만 전달</td></tr>
+    <tr><td class="num">7</td><td class="k">게임 검사기가 WebGL2 드로콜을 요구</td><td>6번을 고치자 2D 게임이 자동 검사에서 항상 실패</td><td>2D 캔버스 그리기 호출을 세고, Space와 방향키 입력 뒤 화면 변화를 확인</td></tr>
+    <tr><td class="num">8</td><td class="k">코드 속 숫자를 전화번호로 마스킹</td><td>난수 상수 <code>1103515245</code>가 가려진 채 모델에 전달돼 Edit 실패. 10자리 유닉스 시각도 해당</td><td>구분자 없는 10자리 숫자는 앞자리 0이나 국가번호가 있을 때만 전화번호로 판정</td></tr>
+  </table></div>
+  <div class="note warn"><b>8번은 개인정보 규칙의 변경입니다.</b> <code>010-1234-5678</code>, <code>01012345678</code>, <code>+82 10…</code>, <code>10-1234-5678</code>은 그대로 가려지고, <code>1012345678</code>처럼 0도 구분자도 없는 표기만 가려지지 않습니다. 의도와 다르면 <code>privacy.mjs</code>의 phone 규칙 한 줄을 되돌리면 됩니다.</div>
+  <h3>고치지 않고 남긴 것</h3>
+  <ul>
+    <li><b>과잉 검증.</b> 검증 횟수에 상한이 없어 간단한 게임에 모델 호출 153회를 썼습니다.</li>
+    <li><b>외국어 토큰 혼입.</b> 결과물에 "trung roast", 코드 주석에 한자가 섞였습니다. 모델이 스스로 grep으로 찾기도 했지만 결정적 검사가 아닙니다.</li>
+    <li><b>스킬 저작자 표기 누출.</b> unslop 스킬의 라이선스 문구가 페이지 푸터에 들어갔습니다.</li>
+    <li><b>마스킹과 코드 편집의 충돌.</b> 모델이 직접 쓴 <code>placeholder="you@example.com"</code>이 다시 읽을 때 가려져 보이고, 모델이 이를 파일 결함으로 오해해 고치려 했습니다. 예약 도메인(example.com)을 예외로 두는 수정을 시도했으나 기존 개인정보 테스트가 그 주소를 오너 정보로 다루고 있어 되돌렸습니다. 오너 입력과 도구 결과에 서로 다른 규칙을 적용할지 결정이 필요합니다.</li>
+    <li><b>캡처 조작 4회 상한.</b> 폼 검증에는 클릭, 입력, Enter, 대기가 필요해 상한에 바로 닿습니다. 기존 테스트가 4회를 명시하고 있어 유지했습니다.</li>
+    <li><b>도구 목록 변경에 따른 캐시 무효화</b>와 <b>화면 검사 시 대화 상태 누락 가능성</b>(query.ts의 시각 검사 분기).</li>
+  </ul>
+</section>
+
+<section id="cline">
+  <h2><span class="n">13</span>Cline·Roo Code 대비</h2>
+  <div class="tw"><table>
+    <tr><th>Cline · Roo의 강점</th><th>이 하네스</th><th>판정</th><th>비고</th></tr>
+    <tr><td class="k">Plan / Act 분리</td><td>요청 분류로 직접 수행과 계획 수행을 자동 선택. PrepareTask → PlanWork</td><td><span class="tag ok">이식됨</span></td><td>자동 판정이라 수동 전환보다 편하지만 정규식 오판 위험이 있음</td></tr>
+    <tr><td class="k">Orchestrator · Boomerang 작업</td><td>PlanWork로 등록한 작업을 독립 컨텍스트 워커가 수행하고 DONE/BLOCKED로 인계</td><td><span class="tag ok">이식됨</span></td><td>의존 관계와 재위임까지 있어 더 풍부함. 실제 사용 빈도는 낮음</td></tr>
+    <tr><td class="k">브라우저로 결과 확인</td><td>캡처, 콘솔·네트워크 오류 수집, 종류별 자동 검사, 4항목 채점</td><td><span class="tag ok">더 강함</span></td><td>완료 조건에 묶여 있음. 입력·호버·2D 게임은 이번에 보완</td></tr>
+    <tr><td class="k">규칙 파일 · 메모리 뱅크</td><td>AGENTS.md, 라우팅되는 매뉴얼과 위키, 프로젝트 노트</td><td><span class="tag ok">더 강함</span></td><td>요청마다 관련 부분만 골라 줌</td></tr>
+    <tr><td class="k">Power steering(지침 재주입)</td><td>안내가 바뀔 때 대화 끝에 다시 전달</td><td><span class="tag ok">이식됨</span></td><td>이번 수정으로 캐시를 깨지 않는 형태가 됨</td></tr>
+    <tr><td class="k">할 일 목록</td><td>TaskCreate · TaskUpdate</td><td><span class="tag ok">이식됨</span></td><td>최종 게임 실행에서 모델이 스스로 사용</td></tr>
+    <tr><td class="k">체크포인트와 되돌리기</td><td>업스트림의 파일 이력 기능이 코드에 남아 있음</td><td><span class="tag part">부분</span></td><td>실패 복구 흐름과 연결돼 있지 않음. 워커 실패 시 자동 되돌리기 없음</td></tr>
+    <tr><td class="k">diff 편집의 내성</td><td>정확히 일치하는 문자열만 교체</td><td><span class="tag part">부분</span></td><td>Roo의 apply_diff는 유사 일치와 줄 번호 힌트가 있음. 8회 실행에서 불일치 4건 발생</td></tr>
+    <tr><td class="k">편집 직후 진단 되먹임</td><td>테스트 명령 결과 관찰, 화면 검사</td><td><span class="tag part">부분</span></td><td>에디터 진단에 해당하는 자동 구문·타입·린트 검사가 없음. 모델이 직접 <code>node --check</code>를 실행해야 함</td></tr>
+    <tr><td class="k">컨텍스트 압축</td><td>창의 90%에서 자동 요약</td><td><span class="tag part">부분</span></td><td>시작점이 너무 늦음(06절)</td></tr>
+    <tr><td class="k">코드베이스 인덱스 · 저장소 지도</td><td>지식 색인은 매뉴얼과 위키, 노트만 대상</td><td><span class="tag no">없음</span></td><td>기존 프로젝트에서 Grep과 Read로 직접 탐색. 탐색 턴이 길어지는 원인</td></tr>
+  </table></div>
+</section>
+
+<section id="methods">
+  <h2><span class="n">14</span>품질을 더 올릴 방법</h2>
+  <p class="sub">목표인 "완벽하진 않아도 상당히 좋은 웹·게임 코드와 디자인"에 효과가 큰 순서입니다. 약한 모델일수록 판단을 지침으로 유도하기보다 결정적 검사로 대신하는 편이 확실합니다.</p>
+  <div class="two">
+    <div class="card"><h4>1. 평가를 생성에서 떼어 내기</h4><p>지금은 만든 모델이 같은 대화에서 채점합니다. 캡처와 루브릭만 받는 별도 호출로 채점하고, 항목마다 화면에서 본 근거를 요구합니다. 코드는 보여 주지 않습니다. 수정은 가장 낮은 항목 하나씩 2회까지로 제한합니다.</p></div>
+    <div class="card"><h4>2. 편집 직후 결정적 검사</h4><p>파일을 쓰면 하네스가 바로 구문 검사(<code>node --check</code>, HTML 파서, CSS 파서)와 스크립트 혼입 검사(한자·키릴·베트남어)를 돌리고 결과를 다음 턴에 붙입니다. 모델의 턴을 쓰지 않습니다.</p></div>
+    <div class="card"><h4>3. 디자인은 토큰부터</h4><p>구현 전에 팔레트, 타입 스케일, 간격, 반경, 컴포넌트 규칙을 <code>tokens.css</code>와 짧은 스타일 가이드로 먼저 확정합니다. 이후 코드는 토큰만 참조하게 하고, 토큰 밖의 색과 크기를 린트로 잡습니다. 매뉴얼에는 완성된 토큰 세트 3~4종을 예시로 넣습니다.</p></div>
+    <div class="card"><h4>4. 예시 중심 매뉴얼</h4><p>원칙 문장을 줄이고 그대로 쓸 수 있는 골격을 넣습니다. 히어로 구성 3종, 카드 그리드, 폼 상태, 게임 루프와 입력 처리, 금지 예시("같은 카드 3장 반복", "장식 배지")를 코드와 함께 둡니다.</p></div>
+    <div class="card"><h4>5. 첫 화면만 두 안 만들고 고르기</h4><p>히어로만 두 방향으로 만들고 캡처를 비교해 하나를 고른 뒤 나머지를 구현합니다. 두 레인을 써도 처리량은 같으므로 순서대로 만들면 되고, 히어로는 출력이 짧아 추가 비용이 1분 안쪽입니다. 실행마다 미감이 달라지는 변동을 이용하는 방법입니다.</p></div>
+    <div class="card"><h4>6. 검증 예산과 종료 규칙</h4><p>캡처 3회, 수정 2회 같은 상한과 "통과하면 끝낸다"는 규칙을 하네스가 강제합니다. 게임은 고정 시드와 순수 <code>update</code> 함수로 node에서 로직을 시험하게 합니다.</p></div>
+    <div class="card"><h4>7. Edit 실패 내성</h4><p>공백과 들여쓰기를 정규화해 한 번 더 맞춰 보고, 그래도 없으면 가장 비슷한 줄 범위를 오류에 담아 돌려줍니다. 지금은 모델이 파일을 다시 읽어야 합니다.</p></div>
+    <div class="card"><h4>8. 평가를 검색에 되먹이기</h4><p>검사 통과와 실패를 전달했던 조각의 가중치로 기록합니다. 테이블과 점수식은 이미 있고 기록만 비어 있습니다.</p></div>
+  </div>
+</section>
+
+<section id="roadmap">
+  <h2><span class="n">15</span>로드맵</h2>
+  <div class="tw"><table>
+    <tr><th>단계</th><th>내용</th><th>기대 효과</th></tr>
+    <tr><td class="k">완료 · 오늘</td><td>캐시 무효화 제거, Edit 차단과 분류 수정, 평가 임계값, 캡처 입력과 호버, 2D 게임 라우팅·지침·검사, 숫자 마스킹</td><td>턴당 대기 감소, 불필요한 실패 종료 감소</td></tr>
+    <tr><td class="k">다음 · 1~2주</td><td>분리된 시각 평가 호출, 편집 직후 결정적 검사, 검증 예산, 종료 코드 분리, 자동 압축 시작점 조정, 스킬 문구 누출 차단</td><td>자기 채점 인플레이션 제거, 과잉 검증 제거</td></tr>
+    <tr><td class="k">그다음 · 1개월</td><td>디자인 토큰 선행 단계와 예시 매뉴얼, 2D 게임 위키(plans · practice), 두 안 동시 생성, Edit 유사 일치, 평가 되먹임 기록</td><td>미감과 게임 완성도의 하한 상승</td></tr>
+    <tr><td class="k">구조 · 여유 있을 때</td><td>taskReview 분해(분류, 게이트, 평가), 정규식 라우팅을 예시 기반 분류로 보강, 저장소 지도, 마스킹과 코드 편집 충돌 정리</td><td>변경 비용 감소, 기존 코드베이스 작업 품질</td></tr>
+  </table></div>
+</section>
+
+<section id="appendix">
+  <h2><span class="n">16</span>변경 파일과 한계</h2>
+  <div class="tw"><table>
+    <tr><th>파일</th><th>변경</th></tr>
+    <tr><td><code>agent/openclaude/src/query.ts</code></td><td>정책을 고정부와 변동부로 분리, 안내 메시지 주입</td></tr>
+    <tr><td><code>agent/openclaude/src/local/taskReview.ts</code></td><td><code>policyUpdate</code> 추가, 평가 임계값, 대조 실행용 <code>QWEN4_MANUALS=off</code></td></tr>
+    <tr><td><code>agent/openclaude/src/local/mainRecovery.ts</code></td><td>Edit 실패 키, 같은 파일 편집 성공 시 해소</td></tr>
+    <tr><td><code>agent/openclaude/src/local/incidentEvidence.mjs</code> · <code>executionEvidence.ts</code></td><td>"편집 문자열 불일치" 분류와 조언</td></tr>
+    <tr><td><code>agent/openclaude/src/local/privacy.mjs</code></td><td>전화번호 규칙에서 구분자 없는 10자리 숫자 제외</td></tr>
+    <tr><td><code>agent/visual/capture.mjs</code> · <code>browser.mjs</code></td><td><code>--type</code>, <code>--hover</code></td></tr>
+    <tr><td><code>agent/bin/qwen-local-cli.sh</code></td><td>대조 실행용 <code>QWEN4_MANUALS=off</code>를 샌드박스 환경으로 전달하는 한 줄</td></tr>
+    <tr><td><code>agent/visual/inspect.mjs</code> · <code>client.mjs</code></td><td>2D 캔버스 게임 검사</td></tr>
+    <tr><td><code>agent/defaults/manuals/index.mjs</code> · <code>knowledge/taxonomy.mjs</code></td><td>게임 제작 요청 판별, 2D 지침 선택</td></tr>
+    <tr><td><code>agent/defaults/manuals/quality/references/game-flat.md</code> (신규) · <code>visual.md</code> · <code>browser.md</code></td><td>2D 게임 지침, 링크와 사용법 갱신</td></tr>
+    <tr><td><code>agent/tests/core/policy-update.test.mjs</code> (신규) · <code>main-recovery</code> · <code>browser</code> · <code>quality</code> · <code>privacy</code> 테스트</td><td>회귀 테스트 6건 추가</td></tr>
+    <tr><td><code>agent/openclaude/dist/cli.mjs</code></td><td>다시 빌드함. 이전 번들은 스크래치 폴더에 백업</td></tr>
+  </table></div>
+  <p>커밋은 하지 않았습니다. 작업 트리에 있던 기존 변경 112건과 섞여 있으므로 위 목록으로 구분할 수 있습니다.</p>
+  <h3>이 보고서의 한계</h3>
+  <ul>
+    <li>실제 과제 실행은 조건당 1회입니다. 총 시간과 미감의 차이는 통계적으로 의미를 주장할 수 없습니다.</li>
+    <li>컨텍스트 시험은 단일 편집 과제입니다. 긴 컨텍스트에서의 복합 추론은 측정하지 않았습니다.</li>
+    <li>하위 에이전트를 쓰는 계획 경로는 이번 실측 과제에서 발동하지 않았습니다. 워커 쪽 캐시 동작은 단위 테스트와 코드 검토로만 확인했습니다.</li>
+    <li>전체 테스트 246건은 통과했지만, 안내 메시지 주입이 실제 모델 응답에 미치는 영향은 위의 실행 여섯 번으로만 확인했습니다. 며칠 써 보며 지침을 덜 따르는 경우가 있는지 지켜볼 필요가 있습니다.</li>
+  </ul>
+</section>
+<section id="loop">
+  <h2><span class="n">17</span>2차 점검 · 질문, 중단, 훅, 플러그인</h2>
+  <p class="sub">같은 날 추가 요청에 따라 과거 세션의 질문 36건과 중단 메시지를 분류하고, 고친 뒤 현재 빌드로 다시 실행해 확인했습니다. 당시 전체 테스트는 251건 통과였습니다.</p>
+
+  <h3>질문 36건은 무엇을 물었나</h3>
+  <div class="tw"><table>
+    <tr><th>유형</th><th>건수</th><th>관찰</th></tr>
+    <tr><td class="k">설치 질문 · 진행 선택지 없음</td><td class="num">18</td><td>선택지가 "이번 작업 중단 / 환경 다시 확인"뿐. 5건은 오너가 직접 입력으로 답했고 3건은 거부. 12/15~16에도 10건. 대부분 요청문에서 추정한 스킬 이름 때문</td></tr>
+    <tr><td class="k">설치 질문 · 진행 선택지 있음</td><td class="num">7</td><td>패키지 설치 범위, 후보 선택</td></tr>
+    <tr><td class="k">환경·접근 문제</td><td class="num">3</td><td>IP 차단, PATH에 없는 실행 파일</td></tr>
+    <tr><td class="k">설계·범위 질문</td><td class="num">8</td><td>배치, 상세도, 톤을 물음. <b>제작 도구나 산출 형식을 물은 질문은 0건</b></td></tr>
+  </table></div>
+  <p>"고품질 3D 오브젝트를 생성해"를 수정 전 빌드로 돌리면 모델은 대상(망원경·드론·버섯·의자), 파일 형식, 검수 산출물을 물었고 제작 도구는 묻지 않은 채 Blender로 정했습니다. 답이 없자 그대로 진행해 30분 동안 도구 호출 178회를 쓰고도 끝나지 않아 중단시켰습니다.</p>
+
+  <h3>무엇이 작업을 멈췄나</h3>
+  <div class="tw"><table>
+    <tr><th>메시지</th><th>전체</th><th>날짜별</th></tr>
+    <tr><td class="k">샌드박스 거부 (EPERM)</td><td class="num">241</td><td>12/13~14에 199건, 12/16~17은 9건</td></tr>
+    <tr><td class="k">모델이 시도한 설치 거부</td><td class="num">47</td><td>12/14까지 44건, 이후 하루 1건</td></tr>
+    <tr><td class="k">하위 작업 BLOCKED</td><td class="num">9</td><td>12/13~14</td></tr>
+    <tr><td class="k">설치 보류로 종료</td><td class="num">6</td><td>12/15, 12/16에 각 1건</td></tr>
+    <tr><td class="k">장애대응 중단</td><td class="num">3</td><td>12/15에 2건, 12/17에 1건</td></tr>
+  </table></div>
+  <p>12/17 사례는 "시안을 보고 개선점을 PDF로 저장" 요청입니다. 모델이 헤드리스 Chrome을 8번 직접 띄우다 모두 실패했고(샌드박스 안에서는 브라우저가 시작되지 않음), 대안으로 시도한 pip 설치는 설치 게이트에 막혔으며, 실패 12회에 닿아 작업 전체가 끝났습니다. HTML을 PDF로 저장하는 정식 경로가 없었습니다.</p>
+
+  <h3>고친 것</h3>
+  <div class="tw"><table>
+    <tr><th>#</th><th>문제</th><th>수정</th><th>확인</th></tr>
+    <tr><td class="num">1</td><td class="k">핵심 결정을 묻지 않음</td><td><code>decisions.mjs</code>에 결정 틀 4개(3D 에셋, 게임, 스타일 가이드, 웹). 하네스가 모델 호출 없이 "어떤 제작 도구와 산출 형식으로 만들까요?"를 먼저 묻습니다. 요청문, 프로젝트 파일, 이전 선택이 이미 답하면 묻지 않고, 설치되지 않은 도구는 권장하지 않습니다. 답은 프로젝트별로 기억합니다</td><td>"간단한 게임 만들어줘" 실행에서 질문이 즉시 나오고, 답이 지침의 "Owner decision" 줄로 전달됨</td></tr>
+    <tr><td class="num">2</td><td class="k">질문에 답하지 않으면 작업 종료</td><td>Esc는 건너뛰기입니다. 권장안을 가정으로 기록하고 계속합니다. 비대화형 실행도 같습니다. 모델이 질문을 글로 쓴 경우도 실패로 보지 않습니다. 건너뛴 질문은 스키마·설계 변경을 승인하지 않으며 그 변경만 보류합니다</td><td>단위 테스트 4건, 실제 실행 2건</td></tr>
+    <tr><td class="num">3</td><td class="k">추정한 스킬 때문에 종료</td><td>오너가 설치를 요청하지 않은 스킬 질문은 "스킬 없이 계속"이 첫 선택지입니다. Esc나 비대화형에서는 이 선택으로 넘어갑니다. 오너가 설치를 요청한 경우와 패키지 설치 동의는 그대로입니다</td><td>"treegen 스킬을 이용해서…" 실행이 설치 없이 끝까지 진행</td></tr>
+    <tr><td class="num">4</td><td class="k">실패 12회 또는 연속 5회에 작업 전체 종료</td><td>연속 5회 실패는 처음 한 번 "접근 전환 요구"로 바꿉니다. 총 예산은 12회에 성공 4회당 1회를 더합니다(상한 48). 설치 중 연결이 끊긴 경우 같은 명령을 한 번 더 허용합니다</td><td>복구 테스트 22건</td></tr>
+    <tr><td class="num">5</td><td class="k">브라우저를 직접 띄우다 실패 반복</td><td>이 실패를 "브라우저 직접 실행 불가"로 분류해 정식 경로를 안내합니다. <code>qwen browser capture 폴더 --pdf a4</code>가 화면과 함께 page.pdf를 저장합니다</td><td>브라우저 테스트 6건</td></tr>
+    <tr><td class="num">6</td><td class="k">편집 직후 결정적 검사가 없음</td><td>기본 플러그인 <code>edit-check</code>. Write·Edit 직후 JS·JSON·Python 구문, 인라인 스크립트, CSS 중괄호, 없는 참조 파일, 한국어 문서의 타 문자 혼입, 가려진 자리표시자 기록을 검사합니다. 문제가 없으면 아무것도 보내지 않습니다</td><td>모델이 주석에 쓴 한자("根基")를 훅이 알리자 다음 호출에서 고침</td></tr>
+    <tr><td class="num">7</td><td class="k">매뉴얼 분류 누락</td><td>"3D 오브젝트"가 조경 매뉴얼로, "스타일 가이드"가 매뉴얼 없음으로 분류됐습니다. <code>object.md</code>와 <code>web-system.md</code>를 추가하고 연결했습니다</td><td>분류 확인</td></tr>
+  </table></div>
+  <div class="note warn"><b>동작이 바뀐 곳입니다.</b> Esc가 "취소"에서 "건너뛰고 계속"으로 바뀌었습니다(설치를 요청한 질문은 그대로 취소). 설치 명령은 연결 일시 장애에 한해 한 번 더 실행할 수 있습니다. 기존 테스트 두 곳의 기대값을 이에 맞게 고쳤습니다. 원하지 않으면 스크래치 폴더의 <code>.before2</code> 백업으로 되돌릴 수 있습니다.</div>
+
+  <h3>훅 구조</h3>
+  <ul>
+    <li><b>현황.</b> 상위 코드는 이벤트 27종과 훅 4종(명령, 프롬프트, HTTP, 에이전트)을 지원합니다. 하네스는 수명주기 5종(세션 시작·종료, 권한 요청, 입력 제출, 정지)만 <code>agent/core/events.mjs</code>에 연결하고, 도구 전후에 할 일은 <code>taskReview.ts</code>와 <code>mainRecovery.ts</code>에 직접 코딩해 왔습니다.</li>
+    <li><b>실측.</b> 도구 호출 전, 후, 실패 훅이 모두 동작하고 훅이 돌려준 문맥이 모델에 전달됩니다. 훅 한 번은 약 0.1초입니다.</li>
+    <li><b>개선.</b> <code>agent/plugins/이름/</code> 폴더를 시작할 때 자동 등록합니다. 형식은 상위 플러그인 형식 그대로라 훅, MCP 서버, 스킬, 명령을 한 폴더에 담을 수 있습니다. <code>profile.json</code>의 <code>disabledPlugins</code>에 이름을 넣으면 꺼집니다.</li>
+    <li><b>제약.</b> 훅은 샌드박스 안에서 실행됩니다. 브라우저, 마이크, OAuth 토큰에는 직접 닿을 수 없으므로 그런 기능은 호스트 쪽 서비스가 맡고 훅과 CLI는 브리지로 요청만 보내야 합니다.</li>
+    <li><b>남은 일.</b> 입력 대기 알림(Notification)을 데스크톱 알림과 음성에 연결, 하네스 고유 사건(계획 확정, 하위 작업 완료, 검수 결과)을 훅 이벤트로 노출, 하드코딩된 화면 검수를 플러그인으로 이전.</li>
+  </ul>
+
+  <h3>플러그인 구조 제안</h3>
+  <figure>
+    <div class="frame"><pre class="mermaid">
+flowchart TB
+  mic(["오너 · 음성"])
+  subgraph box["샌드박스 안 · 에이전트"]
+    loop["query 루프"]
+    hooks["플러그인 훅<br/>도구 전·후 · 정지 · 입력 대기"]
+    cli["얇은 CLI<br/>qwen browser · desktop · voice · call"]
+    guide["플러그인 안내서<br/>쓸 때만 읽음"]
+  end
+  bridge{{"세션 브리지<br/>허용 목록 · 승인 · 감사 기록"}}
+  subgraph host["호스트 · 샌드박스 밖"]
+    browser["브라우저 모듈<br/>Playwright CLI"]
+    desktop["데스크톱 모듈<br/>Peekaboo"]
+    voice["음성 모듈<br/>Whisper · VAD"]
+    conn["커넥터 중개<br/>MCP 클라이언트 · 토큰 보관"]
+  end
+  ext["원격 MCP 서버<br/>Google · Notion · Figma · Higgsfield · Tripo"]
+  loop --> hooks
+  loop --> cli
+  guide -.-> loop
+  cli --> bridge
+  hooks --> bridge
+  bridge --> browser
+  bridge --> desktop
+  bridge --> conn
+  conn --> ext
+  mic --> voice
+  voice -->|"받아쓴 문장"| loop
+    </pre></div>
+    <figcaption>권한이 필요한 기능은 호스트에 두고, 에이전트 쪽에는 CLI와 훅만 둡니다. 화면 검사가 이미 이 방식으로 동작합니다.</figcaption>
+  </figure>
+  <ul>
+    <li><b>모델에 보이는 면은 CLI와 안내서입니다.</b> MCP 도구를 그대로 올리면 스키마가 매 호출에 실리고(Playwright MCP 24개, Peekaboo 약 20개), 도구 목록이 바뀔 때마다 캐시가 깨집니다. 현재 도구 지연 로드는 꺼져 있습니다(<code>ENABLE_TOOL_SEARCH=false</code>).</li>
+    <li><b>벤더별 코드를 쓰지 않습니다.</b> 서비스 연동은 각 벤더의 공식 MCP 서버를 호스트의 중개 모듈 하나가 호출합니다. 벤더가 API를 바꿔도 서버 쪽에서 흡수되고, 하네스에는 "서버 주소, 인증 방식, 허용 도구" 설정만 남습니다.</li>
+    <li><b>음성은 입력 경로입니다.</b> 누르고 말하면 받아쓴 문장이 프롬프트로 들어가고, 이후는 타이핑과 같은 루프를 탑니다. 상위 코드의 음성 모드는 Anthropic 계정이 필요해 이 포크에서는 꺼져 있습니다.</li>
+  </ul>
+
+  <h3>쓸 만한 오픈소스</h3>
+  <div class="tw"><table>
+    <tr><th>영역</th><th>권장</th><th>대안</th><th>근거</th></tr>
+    <tr><td class="k">브라우저</td><td>Playwright CLI (Apache-2.0)</td><td>agent-browser</td><td>접근성 스냅샷의 요소 참조로 클릭·입력. 도구 스키마 0개, 로그인 프로필 유지, 헤드리스 기본</td></tr>
+    <tr><td class="k">데스크톱</td><td>Peekaboo (MIT, macOS 15 이상)</td><td>cua-driver의 CLI</td><td>접근성 요소 맵과 번호가 붙은 스크린샷. 좌표 대신 요소 ID로 조작. 손쉬운 사용·화면 기록 권한 필요</td></tr>
+    <tr><td class="k">음성 인식</td><td>Handy + Whisper large-v3-turbo</td><td>yap (Apple SpeechAnalyzer)</td><td>한국어 글자 오류율 4.25% 대 4.31%, 업체 측정 1건. 한영 혼용 발화는 측정 자료 없음</td></tr>
+    <tr><td class="k">Google</td><td>공식 원격 MCP</td><td>google_workspace_mcp (core 묶음)</td><td>본인 Google Cloud OAuth 클라이언트 사용. 현재 애드온의 인증 방식과 같음</td></tr>
+    <tr><td class="k">Notion</td><td>공식 원격 MCP</td><td>makenotion/notion-mcp-server</td><td>OAuth + PKCE</td></tr>
+    <tr><td class="k">Figma</td><td>데스크톱 앱의 MCP 서버</td><td>—</td><td>원격 서버는 등록되지 않은 클라이언트를 거절한다는 보고가 있음</td></tr>
+    <tr><td class="k">Higgsfield</td><td>공식 원격 MCP</td><td>—</td><td>2027-01-01부터 클라이언트 ID 메타데이터 문서 방식만 허용</td></tr>
+    <tr><td class="k">Tripo</td><td>공식 원격 MCP</td><td>—</td><td>주소와 인증 방식은 검색 결과로만 확인</td></tr>
+    <tr><td class="k">여러 서버 호출</td><td>mcporter (MIT)</td><td>Docker MCP Gateway</td><td>어떤 MCP 서버든 셸에서 호출하고 OAuth를 처리. 중개 모듈의 후보</td></tr>
+  </table></div>
+  <p>이 표는 2026-12-17에 각 프로젝트의 문서와 릴리스 기록을 읽은 조사 결과입니다. 이 Mac에 설치해 로컬 모델로 돌려 보지는 않았습니다.</p>
+
+  <h3>결정이 필요한 것</h3>
+  <ul>
+    <li><b>작업 중 설치 승인.</b> 모델이 작업 도중 시도한 설치는 지금도 거부되고, 그 자리에서 승인할 방법이 없습니다. "이 명령을 실행할까요?" 질문으로 바꾸면 중단은 줄지만 카탈로그 검증을 거치지 않는 경로가 생깁니다.</li>
+    <li><b>플러그인 1차 대상.</b> 브라우저 모듈 교체가 테스트 품질에 가장 직접적입니다. 음성과 서비스 연동은 설치할 프로그램과 권한(마이크, 손쉬운 사용, OAuth 클라이언트)을 정해야 시작할 수 있습니다.</li>
+    <li><b>도구 지연 로드.</b> MCP 서버를 여러 개 붙이려면 켜야 합니다. 로컬 모델이 검색 도구를 잘 쓰는지는 측정이 필요합니다.</li>
+  </ul>
+
+  <h3>이번에 바꾼 파일</h3>
+  <div class="tw"><table>
+    <tr><th>파일</th><th>변경</th></tr>
+    <tr><td><code>agent/defaults/manuals/decisions.mjs</code> (신규)</td><td>핵심 결정 틀, 프로젝트 스택 감지</td></tr>
+    <tr><td><code>agent/openclaude/src/local/taskReview.ts</code> · <code>query.ts</code></td><td>결정 질문 발행, 건너뛰기 처리, 선택 기억(<code>.agent/history.noindex/preferences.json</code>), 끄는 스위치 <code>QWEN4_DECISIONS=off</code></td></tr>
+    <tr><td><code>AskUserQuestionTool.tsx</code> · <code>AskUserQuestionPermissionRequest.tsx</code> · <code>QuestionView.tsx</code></td><td>Esc 건너뛰기, 응답 없음 표기</td></tr>
+    <tr><td><code>agent/openclaude/src/local/installChoice.ts</code> · <code>prerequisites.ts</code></td><td>추정 스킬에 "스킬 없이 계속"</td></tr>
+    <tr><td><code>agent/openclaude/src/local/mainRecovery.ts</code> · <code>incidentEvidence.mjs</code></td><td>실패 예산, 접근 전환, 설치 1회 재시도, 브라우저 직접 실행 분류</td></tr>
+    <tr><td><code>agent/visual/capture.mjs</code> · <code>inspect.mjs</code> · <code>client.mjs</code> · <code>browser.mjs</code></td><td><code>--pdf a4|a3|letter</code></td></tr>
+    <tr><td><code>agent/plugins/edit-check/</code> (신규) · <code>agent/core/launch.mjs</code></td><td>편집 직후 검사 플러그인, 기본 플러그인 자동 등록, 질문·브라우저 안내 문구</td></tr>
+    <tr><td><code>agent/defaults/manuals/index.mjs</code> · <code>quality/references/object.md</code> · <code>web-system.md</code> (신규) · <code>browser.md</code> · <code>knowledge/taxonomy.mjs</code></td><td>3D 오브젝트·스타일 가이드 매뉴얼과 연결, PDF 안내</td></tr>
+    <tr><td><code>agent/tests/knowledge/decisions.test.mjs</code> (신규) · <code>main-recovery</code> · <code>browser</code> 테스트</td><td>테스트 5건 추가, 2건 기대값 변경</td></tr>
+  </table></div>
+</section>
+<section id="sandbox">
+  <h2><span class="n">18</span>3차 · 샌드박스와 오너 승인 실행</h2>
+  <p class="sub">설치와 실행이 샌드박스에 막히는 문제를 실측하고, 오너 결정에 따라 기본 모드를 전체 접근으로 바꾸고 Codex 방식의 승인 후 실행을 붙였습니다. 전체 테스트는 255건 통과입니다.</p>
+
+  <h3>무엇이 달랐나</h3>
+  <ul>
+    <li><b>Codex도 맥에서는 같은 Seatbelt를 씁니다.</b> 이 Mac의 codex 0.178.0 도움말에 "run under seatbelt"로 나옵니다. qwen의 모드 이름도 Codex에서 온 것입니다.</li>
+    <li><b>차이는 감싸는 범위였습니다.</b> Codex는 모델이 실행하는 명령만 감싸고, 막히면 승인받아 밖에서 다시 실행합니다. qwen은 에이전트 프로세스 전체를 감싸서 막힌 명령을 밖으로 내보낼 길이 없었습니다.</li>
+    <li><b>기존 전체 접근 모드는 실제로 풀리지 않았습니다.</b> "기본 거부" 프로파일에 쓰기와 네트워크만 얹은 형태라 Chrome 실행, 앱 열기, 키체인이 모든 모드에서 막혀 있었습니다.</li>
+  </ul>
+
+  <h3>모드별 실측</h3>
+  <div class="tw"><table>
+    <tr><th>항목</th><th>developer</th><th>전체 접근 · 수정 전</th><th>전체 접근 · 현재 (기본)</th></tr>
+    <tr><td class="k">프로젝트 밖 쓰기</td><td>차단</td><td>가능</td><td>가능</td></tr>
+    <tr><td class="k">Chrome 실행 (PDF 저장)</td><td>중단 (exit 134)</td><td>중단</td><td>가능 (<code>--no-sandbox</code> 필요)</td></tr>
+    <tr><td class="k">앱 열기 (<code>open</code>)</td><td>실패</td><td>실패</td><td>가능</td></tr>
+    <tr><td class="k">도구 위치에서 설치 (npm, pip, venv, git, swift)</td><td>프로젝트 안만</td><td>이름 바꾸기 단계에서 실패</td><td>가능</td></tr>
+    <tr><td class="k">사용자 폴더의 삭제·이동</td><td>차단</td><td>차단</td><td>차단 → 오너 승인 시 실행</td></tr>
+    <tr><td class="k">로그인 키체인, 개인 보관소</td><td>닫힘</td><td>닫힘</td><td>닫힘</td></tr>
+    <tr><td class="k">네트워크, Blender, 로컬 서버</td><td>가능</td><td>가능</td><td>가능</td></tr>
+  </table></div>
+
+  <h3>바뀐 동작</h3>
+  <figure>
+    <div class="frame"><pre class="mermaid">
+flowchart TB
+  cmd["모델이 Bash 명령 실행"]
+  gate{"계획에 없던<br/>설치 명령인가"}
+  ask1{{"오너 승인 창<br/>명령 그대로 표시"}}
+  run["샌드박스 안에서 실행"]
+  stopped{"샌드박스가<br/>막았는가"}
+  ask2{{"오너 승인 창<br/>샌드박스 밖에서 실행"}}
+  host["호스트가 한 번 실행<br/>owner-runs.jsonl 기록"]
+  result["결과를 모델에 전달"]
+  declined["거절 안내를 붙여 전달<br/>다른 방법으로 계속"]
+  cmd --> gate
+  gate -->|"예"| ask1
+  gate -->|"아니오"| run
+  ask1 -->|"승인"| run
+  ask1 -->|"거절"| declined
+  run --> stopped
+  stopped -->|"아니오"| result
+  stopped -->|"예"| ask2
+  ask2 -->|"승인"| host
+  ask2 -->|"거절"| declined
+  host --> result
+    </pre></div>
+    <figcaption>승인 창은 대화형 메인 세션에만 뜹니다. <code>-a never</code>, 비대화형 실행, 워크트리와 공유 세션에서는 이전처럼 차단 결과가 그대로 전달됩니다.</figcaption>
+  </figure>
+  <div class="tw"><table>
+    <tr><th>#</th><th>변경</th><th>내용</th><th>확인</th></tr>
+    <tr><td class="num">1</td><td class="k">기본 모드</td><td>메인 세션은 <code>-s</code> 없이 전체 접근으로 시작합니다. 워크트리, 공유 세션, <code>--account</code> 사용은 기존의 격리 모드(developer)로 시작합니다</td><td>실행기 테스트</td></tr>
+    <tr><td class="num">2</td><td class="k">삭제 보호 절충</td><td>프로젝트 밖의 삭제·이동·교체는 도구 위치(Homebrew, 패키지 캐시, 임시 폴더 등 약 25곳)에서만 허용합니다. 문서와 다른 프로젝트는 계속 막습니다. 목록은 <code>agent/sandbox/full-access.sb</code>에 있습니다</td><td>홈 폴더의 파일은 4개 모드 모두 삭제 실패, 임시 폴더의 파일은 전체 접근에서만 삭제</td></tr>
+    <tr><td class="num">3</td><td class="k">승인 없는 실행 범위</td><td>전체 접근에서도 명령은 승인 창 없이 실행됩니다. 파일 도구(Edit, Write)가 프로젝트 밖에 쓸 때만 승인 창이 뜹니다</td><td>권한 규칙</td></tr>
+    <tr><td class="num">4</td><td class="k">막힌 명령의 승인 후 실행</td><td>샌드박스가 막은 명령은 승인 창에 그대로 표시되고, 승인하면 호스트가 샌드박스 밖에서 한 번 실행합니다. 선택지는 Yes와 No뿐이고 기억되지 않습니다</td><td>실제 대화형 세션 3회: 전체 접근에서 승인(삭제 실행), 거절(파일 그대로), developer에서 승인(프로젝트 밖 쓰기 실행)</td></tr>
+    <tr><td class="num">5</td><td class="k">작업 중 설치 승인</td><td>계획에 없던 설치 명령은 거부 대신 같은 승인 창으로 갑니다. 오너가 없는 실행에서는 이전과 같이 거부합니다</td><td>단위 테스트, 실제 세션 1회에서 승인 창 표시 확인. 그 창에서 승인한 뒤의 실행은 확인하지 않음</td></tr>
+  </table></div>
+
+  <h3>승인 경로의 보호</h3>
+  <ul>
+    <li><b>열쇠는 환경 변수에 두지 않습니다.</b> 호스트가 세션마다 만든 열쇠를 파일로 넘기고, CLI가 첫 줄에서 읽은 뒤 지웁니다. 모델이 실행한 명령의 환경 변수와 작업 폴더에서 열쇠가 보이지 않는 것을 확인했습니다. 파이프로 넘기는 방식은 Node의 프로세스 교체에서 끊어져 쓰지 못했습니다.</li>
+    <li><b>호스트는 승인 여부를 직접 확인하지 못합니다.</b> 승인 창은 샌드박스 안의 CLI가 띄웁니다. 호스트는 열쇠를 가진 요청만 받고, 한 번에 하나만 실행하고, 개인 보관소와 키체인을 가리키는 명령은 거절하고, 모든 실행을 기록합니다.</li>
+    <li><b>전체 접근은 보안 경계가 아닙니다.</b> 이 모드의 프로세스는 다른 앱을 열 수 있어 그 앱은 프로파일 밖에서 동작합니다. 삭제 보호는 모델의 실수를 막는 장치입니다. 신뢰할 수 없는 입력을 다루는 작업은 <code>-s developer</code>나 워크트리로 시작해야 합니다.</li>
+  </ul>
+
+  <h3>남은 일</h3>
+  <ul>
+    <li>작업 중 설치 승인 창에서 Yes를 누른 뒤의 실행을 실제 세션에서 확인.</li>
+    <li>메신저(텔레그램·슬랙)로 연결된 세션도 이제 기본이 전체 접근입니다. 원격 메시지에는 격리 모드를 쓸지 결정 필요.</li>
+    <li>키체인이 닫혀 있어 세션 안에서 <code>git push</code>의 저장된 인증, <code>gh</code> 토큰은 쓸 수 없습니다. 필요하면 승인 후 실행으로 처리됩니다.</li>
+  </ul>
+
+  <h3>이번에 바꾼 파일</h3>
+  <div class="tw"><table>
+    <tr><th>파일</th><th>변경</th></tr>
+    <tr><td><code>agent/sandbox/full-access.sb</code> (신규) · <code>agent/bin/qwen-local-cli.sh</code></td><td>전체 접근 프로파일, 도구 위치 삭제 허용, 기본 모드 결정</td></tr>
+    <tr><td><code>agent/catalog/bridge.py</code></td><td>승인된 명령의 호스트 실행 경로, 실행 기록, 전체 접근에서 데스크톱 연동 유지</td></tr>
+    <tr><td><code>agent/openclaude/src/local/ownerRun.ts</code> (신규) · <code>entrypoints/cli.tsx</code></td><td>열쇠 수령과 삭제, 호스트 실행 요청, 샌드박스 차단 판별</td></tr>
+    <tr><td><code>tools/BashTool/BashTool.tsx</code> · <code>BashPermissionRequest.tsx</code></td><td>차단 후 승인 요청, 승인 창 제목과 선택지</td></tr>
+    <tr><td><code>utils/permissions/permissions.ts</code> · <code>services/tools/qwenWorkspace.ts</code></td><td>오너 결정 요청, 전체 접근의 승인 없는 실행 범위</td></tr>
+    <tr><td><code>local/taskReview.ts</code> · <code>services/tools/toolExecution.ts</code></td><td>설치 거부를 승인 요청으로 전환</td></tr>
+    <tr><td><code>agent/core/launch.mjs</code> · <code>commands/qwenLocal.ts</code> · <code>doc/cli-agent.md</code></td><td>세션 지침, <code>/access</code> 표시, 문서</td></tr>
+    <tr><td><code>agent/tests/core/owner-run.test.mjs</code> (신규) · <code>quality</code> · <code>workspace</code> 테스트</td><td>테스트 4건 추가, 2건을 새 규칙에 맞게 수정</td></tr>
+  </table></div>
+</section>
+<section id="flow">
+  <h2><span class="n">19</span>4차 · 브라우저 흐름 테스트, 지식 저장 위치, YOLO</h2>
+  <p class="sub">로컬 개발물에 사람처럼 로그인하고 메뉴를 눌러 가며 확인하는 도구, 계정 정보 보관, 문서가 저장된 위치, <code>/yolo</code>를 다룹니다. 전체 테스트는 262건 통과입니다.</p>
+
+  <h3>기존 브라우저 도구가 로그인 테스트를 할 수 없던 이유</h3>
+  <ul>
+    <li><b>GET과 HEAD 외의 요청을 모두 끊었습니다.</b> 로그인 폼은 POST라서 원천적으로 전송되지 않았습니다. 웹소켓도 닫고 있었습니다.</li>
+    <li><b>좌표로만 조작했습니다.</b> 같은 로그인 화면에 <code>--click 120,75 --type kim --key Enter</code>를 실행하면 세 단계 모두 픽셀 변화 0%였습니다.</li>
+    <li><b>한 번에 4회 조작이 상한</b>이고, 실행이 끝나면 쿠키가 사라졌습니다.</li>
+    <li>매뉴얼에도 "로그인 없는 로컬 테스트 데이터만 사용한다"고 적혀 있었습니다.</li>
+  </ul>
+
+  <h3>추가한 것 · qwen browser flow</h3>
+  <p>Playwright(Apache-2.0)를 그대로 씁니다. 이미 설치된 <code>playwright-core 1.66</code>과 Chrome Headless Shell을 쓰므로 새로 설치한 것은 없습니다. 창 없이 메모리에서 실제 Chromium이 동작합니다.</p>
+  <div class="tw"><table>
+    <tr><th>항목</th><th>기존 capture</th><th>flow</th></tr>
+    <tr><td class="k">대상 지정</td><td>화면 좌표</td><td>역할과 이름 (<code>role=button 로그인</code>, <code>label=아이디</code>)</td></tr>
+    <tr><td class="k">요청</td><td>GET, HEAD만</td><td>로컬 주소는 모든 방식, 웹소켓 포함</td></tr>
+    <tr><td class="k">단계 수</td><td>4</td><td>60</td></tr>
+    <tr><td class="k">상태 유지</td><td>없음</td><td>흐름 안에서 유지, <code>--session 이름</code>으로 흐름 사이에도 유지</td></tr>
+    <tr><td class="k">확인</td><td>사진을 모델이 읽음</td><td><code>expect</code> 계열 단언, 종료 코드 0 또는 1</td></tr>
+    <tr><td class="k">실패 시</td><td>사진</td><td>멈춘 단계, 사진, 페이지 구조(역할과 이름), 실패한 요청, 콘솔 오류</td></tr>
+  </table></div>
+  <p>확인: 로그인 → 대시보드 → 메뉴 클릭 → 표 11행 확인 → 사진 → 로그아웃의 12단계가 0.3초에 통과했고, 실제 세션 안에서 호스트 브리지를 거쳐 같은 결과가 나왔습니다. 대상 이름이 틀린 단계는 그 자리에서 멈추고 페이지에 실제로 있는 링크와 버튼 이름을 돌려줍니다.</p>
+
+  <h3>계정 정보 보관</h3>
+  <ul>
+    <li><b>보관.</b> 흐름이 보관되지 않은 별칭을 참조하면 세션이 입력 창을 띄웁니다. 아이디와 비밀번호를 입력하면 암호화 보관소(<code>~/.qwen4-private</code>, 열쇠는 키체인)에 프로젝트별로 저장되고 같은 명령이 다시 실행됩니다. 미리 넣으려면 <code>/login 별칭</code>, 목록은 <code>/login list</code>, 터미널에서는 <code>qwen secret login 별칭</code>입니다.</li>
+    <li><b>입력 창.</b> 비밀번호 칸은 글자 수만 표시합니다. 값은 세션 프로그램에서 호스트로 바로 전달되고 모델 문맥, 대화 기록, 환경 변수, 프로젝트 파일에는 들어가지 않습니다.</li>
+    <li><b>참조.</b> 단계 파일에는 <code>secret:별칭.user</code>, <code>secret:별칭.password</code>만 씁니다. 호스트가 값을 꺼내 브라우저에 직접 입력합니다.</li>
+    <li><b>노출 차단.</b> 결과 문구, 페이지 구조, 저장된 보고서에서 값은 참조 이름으로 바뀌고, 사진에서는 입력 칸이 가려집니다. 값을 쓰는 흐름은 외부 주소로 나가는 요청을 모두 끊습니다.</li>
+    <li><b>브라우저 로그인 상태.</b> 통과한 흐름의 쿠키와 저장소 값은 같은 열쇠로 암호화해 <code>sessions/프로젝트/이름.enc</code>에 둡니다. 처음 구현은 평문 JSON이었고 점검 중에 고쳤습니다.</li>
+  </ul>
+  <div class="note warn"><b>한계입니다.</b> 로그인 값은 테스트 대상 앱의 서버가 받습니다. 그 앱의 코드는 모델이 쓰므로, 여기에는 개발·테스트용 계정만 보관해야 합니다. 이 장치가 막는 것은 대화 기록, 모델 문맥, 저장소 파일에 값이 남는 일입니다.</div>
+
+  <h3>시크릿 처리 점검</h3>
+  <div class="tw"><table>
+    <tr><th>항목</th><th>확인한 내용</th><th>판정</th></tr>
+    <tr><td class="k">저장 형식</td><td><code>~/.qwen4-private/scret.enc</code> 한 파일. AES-256-GCM, 저장할 때마다 새 12바이트 IV, 인증 태그로 변조 검출</td><td>적절</td></tr>
+    <tr><td class="k">열쇠</td><td>무작위 32바이트. macOS 로그인 키체인에 보관(<code>local.qwen4.scret.v1</code>). 파일이나 환경 변수에 두지 않음</td><td>적절</td></tr>
+    <tr><td class="k">파일 권한</td><td>폴더 700, 파일 600. 열 때마다 소유자·권한·심볼릭 링크를 검사. 임시 파일에 쓴 뒤 교체</td><td>적절</td></tr>
+    <tr><td class="k">전달 경로</td><td>열쇠와 평문은 표준 입력으로만 전달. 명령 인자에 싣지 않음</td><td>적절</td></tr>
+    <tr><td class="k">세션에서의 접근</td><td>샌드박스 정책이 보관소 폴더와 키체인을 모든 모드에서 차단. <code>qwen secret</code> 명령은 세션 안에서 거부. 값을 되돌려주는 경로가 없음</td><td>적절</td></tr>
+    <tr><td class="k">다른 저장소</td><td>일정·연동 데이터(<code>life-v1-*.enc</code>)는 같은 방식에 별도 열쇠. 메신저 토큰은 키체인에 직접 저장</td><td>적절</td></tr>
+    <tr><td class="k">브라우저 로그인 상태</td><td>평문 JSON으로 저장하고 있었음</td><td>수정함</td></tr>
+    <tr><td class="k">비밀번호 입력 표시</td><td>공용 입력 칸의 가림 기능은 끝 6글자를 그대로 보여줌</td><td>수정함</td></tr>
+    <tr><td class="k">키체인 접근 허용 대상</td><td>열쇠를 만든 Python 실행 파일. 같은 계정으로 샌드박스 밖에서 실행되는 Python 스크립트는 확인 창 없이 열쇠를 읽음</td><td>남은 위험</td></tr>
+  </table></div>
+  <div class="note warn"><b>남은 위험의 범위.</b> 세션 안에서는 운영체제 정책이 막으므로 해당하지 않습니다. 해당하는 경로는 오너가 승인한 샌드박스 밖 실행이며, 호스트의 거부 규칙은 명령 문자열만 검사합니다. <code>/yolo</code>를 켜면 삭제·이동이 아닌 샌드박스 밖 실행이 자동 승인되므로, 보관소에 실제 계정을 둔 상태에서는 yolo를 켜지 않는 편이 안전합니다.</div>
+
+  <h3>자바·타입스크립트 문서는 어디에 있나</h3>
+  <div class="tw"><table>
+    <tr><th>층</th><th>위치</th><th>분량</th><th>모델에 닿는 방식</th></tr>
+    <tr><td class="k">공식 문서 원문</td><td><code>agent/knowledge/.cache/library/books.sqlite</code> (SQLite, 목록은 <code>library.lock.json</code>)</td><td>25종, 20,812쪽, 215,314단락, 296MB. OpenJDK 21이 5,002쪽, TypeScript 79쪽</td><td>검색 결과에 160자 발췌 한 줄. 본문은 모델이 <code>qwen knowledge library show</code>를 실행해야 읽음</td></tr>
+    <tr><td class="k">위키</td><td><code>agent/defaults/wiki/</code> (md 파일)</td><td>약 100개, 170KB. <code>books/</code>에 문서별 목차 25개</td><td>작업마다 검색해 상위 항목을 지침에 포함</td></tr>
+    <tr><td class="k">매뉴얼</td><td><code>agent/defaults/manuals/</code> (md 파일)</td><td>58개, 65KB</td><td>요청문 정규식으로 선택해 지침에 포함</td></tr>
+    <tr><td class="k">프로젝트 색인</td><td>각 프로젝트의 <code>.agent/</code> 아래 <code>index.sqlite</code></td><td>위 문서의 검색 색인과 평가 기록</td><td>검색용</td></tr>
+  </table></div>
+  <p>대량으로 추가된 것은 md가 아니라 SQLite 원문 라이브러리입니다. 과거 세션의 Bash 명령 1,851건 가운데 라이브러리를 조회한 명령은 0건입니다. 라이브러리가 12/17 오후에 만들어져 관찰 기간이 짧지만, 지금 구조에서는 원문이 작업에 쓰이지 않고 있습니다.</p>
+
+  <h3>/yolo</h3>
+  <ul>
+    <li><code>/yolo</code> 또는 <code>/yolo on</code>으로 켜고 <code>/yolo off</code>로 끕니다. 세션이 끝나면 꺼집니다.</li>
+    <li>질문은 권장안(없으면 첫 선택지)으로 답하고, 설치와 승인 요청은 Yes로 처리합니다.</li>
+    <li>계속 묻는 것: 프로젝트 밖 파일의 삭제·이동, 출처가 확인되지 않은 스킬 후보 가운데 고르는 질문, 오너가 직접 만든 ask 규칙.</li>
+    <li>확인: 실제 대화형 세션에서 켠 뒤 프로젝트 밖 쓰기는 창 없이 실행됐고, 프로젝트 밖 삭제는 승인 창이 떴습니다.</li>
+  </ul>
+
+  <h3>이번에 바꾼 파일</h3>
+  <div class="tw"><table>
+    <tr><th>파일</th><th>변경</th></tr>
+    <tr><td><code>agent/visual/flow.mjs</code> · <code>flow-client.mjs</code> (신규) · <code>browser.mjs</code> · <code>client.mjs</code></td><td>흐름 실행기, 명령과 도움말</td></tr>
+    <tr><td><code>agent/private/vault.py</code> · <code>agent/catalog/bridge.py</code></td><td>프로젝트별 로그인 보관, 세션 파일, 호스트의 흐름 경로</td></tr>
+    <tr><td><code>agent/defaults/manuals/quality/references/browser-flow.md</code> (신규) · <code>browser.md</code> · <code>index.mjs</code> · <code>agent/core/launch.mjs</code></td><td>흐름 테스트 매뉴얼과 연결, 세션 지침</td></tr>
+    <tr><td><code>openclaude/src/local/yolo.ts</code> (신규) · <code>taskReview.ts</code> · <code>permissions.ts</code> · <code>qwenLocal.ts</code></td><td>YOLO 스위치와 명령</td></tr>
+    <tr><td><code>agent/session/session-host.py</code></td><td>자식 종료 알림을 놓쳐도 세션이 끝나도록 주기적으로 확인. 전체 테스트 중 한 번 멈춘 것을 보고 추가</td></tr>
+    <tr><td><code>openclaude/src/components/LoginPrompt.tsx</code> · <code>commands/qwenLogin.tsx</code> (신규) · <code>BashTool.tsx</code> · <code>ownerRun.ts</code></td><td>세션 내 로그인 입력 창, <code>/login</code>, 보관 후 자동 재실행</td></tr>
+    <tr><td><code>agent/tests/browser/browser-flow.test.mjs</code> (신규) · <code>agent/tests/core/owner-run.test.mjs</code> · <code>fixtures/login-app.mjs</code></td><td>테스트 7건 추가</td></tr>
+  </table></div>
+</section>
+<section id="access">
+  <h2><span class="n">20</span>5차 · 사이트 로그인, 원격 접속, /reload</h2>
+  <p class="sub">대화로 사이트에 로그인해 일을 시키고, 오너의 서버·저장소·기기에 접속하는 경로를 다룹니다. 항목마다 실제로 돌려 본 것과 코드만 넣은 것을 구분했습니다. 전체 테스트는 277건 통과입니다.</p>
+
+  <h3>요청 항목별 상태</h3>
+  <div class="tw"><table>
+    <tr><th>요청</th><th>만든 것</th><th>확인</th><th>상태</th></tr>
+    <tr><td class="k">로그인이 필요하면 묻고, 성공하면 보관, 실패하면 폐기</td><td><code>qwen browser login 주소</code>. 폼을 스스로 찾아 입력. 보관된 계정이 없으면 세션이 입력 창을 띄우고 같은 명령을 다시 실행</td><td>시험용 사이트로 실제 세션에서 계정 창 → 2차 인증 창 → 로그인 상태로 조회 → "주문 2건" 보고까지 37초. 틀린 비밀번호는 13초 뒤 거절로 판정하고 폐기</td><td><span class="tag ok">동작 확인</span></td></tr>
+    <tr><td class="k">2차 인증은 1분 기다리고 넘어감</td><td>코드 입력형은 60초 카운트다운 창, 기기 승인형은 60초 동안 페이지를 지켜봄. 응답이 없으면 그 사이트를 건너뛰고 다음 작업</td><td>코드 정답, 오답, 기기 승인, 무응답 네 경우를 자동 테스트. 무응답 테스트는 대기 시간을 5초로 줄여 돌림</td><td><span class="tag ok">동작 확인</span></td></tr>
+    <tr><td class="k">OAuth는 기본 브라우저를 띄워 승인</td><td>기존 <code>/life connect ID</code>가 이 방식(기본 브라우저, PKCE, 로컬 주소로 회신). 매뉴얼이 자동 브라우저로 구글 버튼을 누르지 않고 이 명령을 안내하도록 연결</td><td>코드를 읽어 확인. 실행하면 오너의 브라우저가 열리고 Google Cloud의 OAuth 클라이언트 파일이 필요해 이번에 돌리지 않음</td><td><span class="tag part">구글 연동만, 미실행</span></td></tr>
+    <tr><td class="k">HTTP 요청 프로그램보다 Playwright 우선</td><td>세션 지침과 매뉴얼에 명시. <code>qwen browser flow</code>가 https 주소를 받음</td><td>공개 페이지에서 5단계 통과(4.6초). 공개 페이지가 이 컴퓨터나 사설망 주소로 보내는 요청은 차단됨을 확인(로컬 서버가 받은 요청 0건)</td><td><span class="tag ok">동작 확인</span></td></tr>
+    <tr><td class="k">1초 안에 연달아 조작하지 않음</td><td>외부 사이트에서는 조작 사이에 1.1~1.6초를 둠. 모델이 줄일 수 없음</td><td>공개 페이지 실측: 조작 단계 1.27초, 1.36초. 로그인 테스트는 조작 3회에 3.3초 이상을 단언</td><td><span class="tag ok">동작 확인</span></td></tr>
+    <tr><td class="k">git 저장소 · ssh 키</td><td><code>qwen access git fetch|push|ls-remote|clone</code>. 에이전트 → <code>~/.ssh/config</code> → 찾은 키 파일 순서. 암호 걸린 키는 입력 창</td><td>시험용 ssh 서버에 push, ls-remote, clone 성공. 저장소에 심어 둔 pre-push 훅과 <code>core.sshCommand</code>는 실행되지 않음</td><td><span class="tag ok">동작 확인</span></td></tr>
+    <tr><td class="k">git 저장소 · https 토큰</td><td>계정 이름과 토큰을 입력 창으로 받아 그 호스트의 인증 질문에만 답함. 성공하면 보관, 거절되면 폐기</td><td>공개 저장소 조회 성공, 토큰이 필요한 주소에서 입력 요청까지 확인. 실제 토큰으로 인증에 성공하는 단계는 돌리지 못함</td><td><span class="tag part">일부 확인</span></td></tr>
+    <tr><td class="k">키 파일 찾기</td><td><code>qwen access keys</code>. <code>~/.ssh</code>, 홈·다운로드·문서·바탕화면의 <code>.pem</code>·<code>.key</code>, <code>~/.ssh/config</code>, 셸 이력의 <code>-i</code> 경로와 접속 대상. 경로와 이름만 돌려줌</td><td>이 Mac: 키 2개, config 호스트 2개, 이력의 대상 1개를 찾음</td><td><span class="tag ok">동작 확인</span></td></tr>
+    <tr><td class="k">리눅스 서버, sftp</td><td><code>qwen access ssh 대상 -- 명령</code>, <code>qwen access sftp 대상 -- "put …"</code></td><td>실제 세션에서 승인 창 → 키 암호 창 → 접속 → 정확한 답. 새 세션에서 "지난번 서버"를 목록에서 찾아 묻지 않고 접속(15초). sftp 업로드 파일 내용 일치</td><td><span class="tag ok">동작 확인</span></td></tr>
+    <tr><td class="k">smb</td><td><code>qwen access smb //호스트/공유</code>. 계정을 입력 창으로 받아 <code>/Volumes</code>에 연결</td><td>보관 값이 없을 때 입력을 요청하는 것까지. 시험할 공유 서버가 없어 연결은 돌리지 못함</td><td><span class="tag part">미검증</span></td></tr>
+    <tr><td class="k">AWS</td><td><code>qwen access aws -- 인자</code>. 기존 프로파일을 쓰거나, 입력받은 액세스 키를 호스트에서만 주입. EC2는 ssh 경로</td><td>이 Mac에 aws CLI가 없어 설치 안내까지만 확인</td><td><span class="tag part">미검증</span></td></tr>
+    <tr><td class="k">블루투스</td><td><code>qwen access bluetooth list|scan|connect|disconnect</code></td><td>목록은 동작(켜짐, 연결 2대, 등록 5대). 연결·검색은 <code>blueutil</code>이 필요한데 설치돼 있지 않아 안내까지만 확인</td><td><span class="tag part">목록만 확인</span></td></tr>
+    <tr><td class="k"><code>/reload</code></td><td>세션을 끄고 같은 대화를 이어서 다시 켬(<code>--continue</code>). 별칭 <code>/리로드</code>, <code>/재시작</code></td><td>실제 세션에서 다시 켠 뒤 같은 기록 파일을 이어 쓰고 앞서 말한 암호를 기억</td><td><span class="tag ok">동작 확인</span></td></tr>
+    <tr><td class="k">이력을 기억, 비밀은 보관소에</td><td>사이트, 접속 대상과 방식, 최근 200건의 이력을 암호화 보관소에 저장. <code>qwen access list</code>는 값 없이 이름·방식·시각만 보여 줌</td><td>목록과 응답에 비밀 값이 없고 보관소 파일에 평문이 없음을 테스트로 단언</td><td><span class="tag ok">동작 확인</span></td></tr>
+  </table></div>
+
+  <h3>인증 값이 지나가는 길</h3>
+  <div class="mermaid">
+flowchart LR
+  M[모델] -->|"qwen browser login / qwen access"| C[세션 명령]
+  C -->|대상과 할 일만| H[호스트 브리지]
+  H -->|보관된 인증 조회| V[(암호화 보관소)]
+  H -->|없거나 거절됨| C
+  C -->|입력 창| O[오너]
+  O -->|값 · 쓰기 전용 경로| H
+  H -->|브라우저 입력 · ssh · git| T[사이트 · 서버]
+  T -->|성공| V
+  T -->|출력만| M
+  </div>
+  <ul>
+    <li><b>모델은 값을 보지 못합니다.</b> 입력 창의 값은 세션 프로그램에서 호스트로 바로 가고, 모델 문맥·대화 기록·환경 변수·프로젝트 파일에 들어가지 않습니다. 명령 출력에 값이 섞이면 <code>[보관 값]</code>으로 바뀝니다.</li>
+    <li><b>성공한 뒤에만 보관합니다.</b> 입력한 값은 메모리에만 있다가 사이트나 서버가 받아들인 뒤 보관소에 들어갑니다. 거절되면 메모리와 보관소 양쪽에서 지웁니다.</li>
+    <li><b>ssh·git에 값을 넘기는 방법.</b> 호스트만 열 수 있는 보관소 폴더에 0600 임시 파일을 만들고, 인증 질문에 답하는 작은 프로그램이 읽은 뒤 바로 지웁니다. 명령 인자나 환경 변수에 값을 싣지 않습니다. 테스트에서 남은 임시 파일 0개를 단언합니다.</li>
+    <li><b>승인.</b> 세션에서 처음 닿는 사이트와 접속 대상은 오너에게 한 번 묻습니다. 원격에서 지우기·옮기기·서비스 중지·강제 push·인스턴스 종료는 <code>/yolo</code>를 켜도 매번 묻습니다.</li>
+    <li><b>서버 잠금 방지.</b> 접속마다 키를 하나씩 시도하지 않고 한 번의 연결에 최대 4개를 제시합니다. 처음 구현은 키마다 연결을 새로 맺었고, 시험 서버가 반복 실패로 접속을 끊는 것을 보고 고쳤습니다.</li>
+  </ul>
+
+  <div class="note warn"><b>알아 둘 한계입니다.</b>
+    <ul>
+      <li>전체 접근 모드의 세션은 이미 <code>~/.ssh</code>를 읽고 <code>ssh</code>를 직접 실행할 수 있습니다. <code>qwen access</code>가 더하는 것은 입력 창, 보관, 이력, 승인이고, 키 파일을 모델로부터 격리하지는 않습니다.</li>
+      <li>CAPTCHA나 자동화 탐지를 쓰는 사이트는 로그인하지 못합니다. 우회 기능은 만들지 않았습니다. 구글 계정으로 로그인 같은 버튼도 자동 브라우저로 누르지 않습니다.</li>
+      <li><code>-p</code> 실행과 메신저 세션처럼 묻는 사람이 없는 세션에는 "처음 접속" 승인이 적용되지 않습니다. 사이트와 같은 규칙입니다.</li>
+      <li>처음 보는 서버의 호스트 키는 자동으로 받아들이고, 바뀐 키는 거절합니다.</li>
+      <li><code>qwen access git</code>은 호스트에서 실행됩니다. 훅, 인증 도우미, ssh 명령, 프록시 명령 설정을 덮어써 막았지만, git의 모든 설정을 검증한 것은 아닙니다.</li>
+      <li>실제 서비스로 확인한 것은 공개 페이지 읽기와 공개 저장소 조회뿐입니다. 로그인·2차 인증·ssh는 이 컴퓨터에 띄운 시험용 서버로 확인했습니다. 오너의 계정으로는 아무것도 시도하지 않았습니다.</li>
+    </ul>
+  </div>
+
+  <h3>실사용 실패 진단 · 사람 확인이 있는 사이트</h3>
+  <p>오너의 세션에서 한 커뮤니티 사이트 로그인이 계속 실패했습니다. 원인은 네 가지였고 모두 하네스 쪽이었습니다.</p>
+  <div class="tw"><table>
+    <tr><th>원인</th><th>확인</th><th>조치</th></tr>
+    <tr><td class="k">세션이 기능보다 먼저 시작됨</td><td>세션 호스트는 10:09에 떴고 사이트 로그인 경로는 10:26 이후에 추가됨. 명령은 새 코드, 호스트는 옛 코드라 <code>HTTP 404</code>. 모델은 "브라우저 서비스 장애"로 보고</td><td>404일 때 "세션을 다시 시작하면 되고 사이트 문제가 아니다"라고 출력. 사이트 실패로 기록하지 말라고 명시</td></tr>
+    <tr><td class="k">사이트가 창 없는 브라우저를 거절</td><td>창 없는 브라우저에는 <code>403</code>, 보이는 창에는 정상 응답. 로그인 폼에 Cloudflare 사람 확인 체크박스가 있음</td><td>거절이나 사람 확인을 감지하면 오너 화면에 브라우저 창을 띄움. 아이디와 비밀번호는 채워 두고 제출은 오너가 함. 최대 3분</td></tr>
+    <tr><td class="k">과거 실패가 지식으로 남아 반복됨</td><td>이틀 전 "접근이 IP 차단으로 불가합니다. 어떻게 진행할까요?"라는 질문과 답이 "높음 · 세션 결정 기록"으로 저장돼 이후 세션마다 회수됨. 모델이 시도 전에 "막힐 수 있다"고 보고</td><td>도달 불가 상황을 전제로 한 질문·답과, 근거 없는 실패 보고 문장은 저장하지 않고, 이미 저장된 것은 회수하지 않음. 접속 이력은 성공하거나 오너가 새 정보를 입력하면 그 대상의 실패를 지움</td></tr>
+    <tr><td class="k">개인정보 필터가 문장을 가림</td><td>"비번은 미리 입력해두고"의 "미리", "비밀번호가 거절되었습니다"의 "거절되었습니다"를 비밀번호 값으로 보고 가림. 모델은 실패 이유를 읽지 못함</td><td>조사 뒤의 한글 낱말과 서술어는 값으로 보지 않음. <code>:</code>나 <code>=</code> 뒤, 따옴표 안, 영문·숫자 값은 그대로 가림. 매뉴얼과 도움말 전체가 필터를 그대로 통과하는지 테스트로 고정</td></tr>
+  </table></div>
+  <ul>
+    <li><b>창 로그인의 범위.</b> 브라우저를 위장하지 않습니다. 사람 확인은 오너가 직접 통과합니다. 오너가 창에서 다른 계정으로 고쳐 로그인하면 로그인 상태만 보관하고 계정은 보관하지 않습니다. 창에서 끝나지 않은 로그인은 계정 거절로 판정하지 않습니다.</li>
+    <li><b>이어받기.</b> 창을 기다리는 동안 명령이 시간 제한으로 끊겨도 같은 명령을 다시 실행하면 열린 창의 로그인과 이어집니다.</li>
+    <li><b>교체.</b> <code>qwen browser login 주소 --new</code>는 입력 창을 다시 띄우고, 사이트가 받아들이면 보관된 계정을 교체합니다.</li>
+    <li><b>이후 흐름.</b> 창으로 로그인한 사이트는 흐름도 보이는 창에서 실행합니다. 창 없는 실행이 거절 화면을 받으면 통과로 보고하지 않고 창에서 한 번 다시 실행합니다.</li>
+    <li><b>확인.</b> 시험용 사이트로 실제 세션에서 계정 입력 창 → 화면의 브라우저 창(값이 채워진 상태) → 로그인 → 보관 → 창에서 흐름 실행 → 정확한 답까지 39초. 실제 사이트에서는 계정 없이 페이지 응답만 확인했습니다(창 없는 브라우저 403, 보이는 창 200과 사람 확인 체크박스). <b>자동화로 연 창에서 오너가 체크박스를 눌렀을 때 그 사이트가 통과시키는지는 확인하지 못했습니다.</b></li>
+  </ul>
+
+  <h3>Cloudflare 사람 확인 · 원격 제어 표시</h3>
+  <p>창을 띄워 오너가 직접 눌러도 사람 확인이 실패했습니다. 원인은 HTTP 헤더가 아니라 브라우저가 원격 제어 중이라는 표시(<code>navigator.webdriver</code>)였습니다. Playwright가 연 창은 이 표시가 켜져 있습니다.</p>
+  <div class="tw"><table>
+    <tr><th>실측</th><th>결과</th></tr>
+    <tr><td class="k">Chrome 실행 옵션별 표시</td><td>옵션 없음 <code>false</code> · 원격 디버깅 파이프 <code>true</code> · 원격 디버깅 포트 <code>true</code>. 어떤 방식이든 원격 제어 통로를 열면 표시가 켜짐</td></tr>
+    <tr><td class="k">실제 로그인 페이지의 확인 토큰</td><td>같은 Chromium을 화면 밖 창으로 15초 열고 관찰만 함(클릭·입력 없음). 원격 제어 표시가 있으면 토큰 0이 15초 내내 유지, 없으면 2초 만에 토큰 생성(816자). 클릭 없이 통과</td></tr>
+    <tr><td class="k">Google Chrome 확장 로드</td><td>정식 Chrome은 명령줄 확장 로드를 막아 사용할 수 없음. 동봉된 Chromium(Chrome for Testing)은 허용</td></tr>
+  </table></div>
+  <ul>
+    <li><b>바꾼 방식.</b> 이런 사이트는 동봉 Chromium을 원격 제어 옵션 없이 사이트 전용 프로필로 엽니다. 이번 실행용으로 만든 작은 확장이 그 사이트의 로그인 칸만 채우고, 페이지 주소와 그 사이트의 쿠키만 일회용 키가 필요한 로컬 주소로 보고합니다. 오너가 로그인 버튼을 누르면 로그인 화면을 벗어난 것을 확인하고 상태를 암호화 보관한 뒤 창을 닫습니다. 확장 파일은 끝나면 지웁니다.</li>
+    <li><b>위장하지 않습니다.</b> 사용자 에이전트, 헤더, 자동화 표시를 바꾸지 않았습니다. 원격 제어를 하지 않는 평범한 브라우저를 쓰는 것이고, 사람 확인은 사이트의 판단에 맡깁니다.</li>
+    <li><b>이후 조작.</b> 로그인 뒤의 페이지 조작은 지금처럼 Playwright로 합니다. 이 사이트의 일반 페이지는 Playwright 창에 정상 응답했습니다.</li>
+    <li><b>확인.</b> 같은 형태의 시험 페이지로 실제 세션에서 계정 입력 창 → Chromium 창(값 채워짐) → 로그인 → 보관 → 주문 조회까지 39초. 실제 사이트에서 오너 계정으로 끝까지 로그인한 것은 아닙니다.</li>
+    <li><b>잘못 기록된 성공.</b> 이전 창 방식은 확인 실패 후 페이지가 다시 그려지는 순간을 로그인 성공으로 보고 그 사이트를 "로그인 성공"으로 기록했습니다. 로그인 주소를 벗어나지 않았거나 확인 위젯이 남아 있으면 성공으로 보지 않도록 고쳤습니다.</li>
+  </ul>
+
+  <h3>모델이 형식을 틀리던 부분</h3>
+  <p>첫 실행에서 모델은 단계 파일을 <code>{"action":"goto","url":"/orders"}</code>, <code>{"snapshot":""}</code>처럼 써서 세 번 되돌려 받았습니다. 뜻이 분명한 이 형태들은 짧은 형식으로 읽도록 바꾸고, 그래도 틀리면 오류 문구에 예시를 넣었습니다. 한 흐름에서 다른 사이트로 넘어가는 <code>goto</code>는 거절합니다.</p>
+
+  <h3>이번에 바꾼 파일</h3>
+  <div class="tw"><table>
+    <tr><th>파일</th><th>변경</th></tr>
+    <tr><td><code>agent/visual/site.mjs</code> (신규) · <code>flow.mjs</code> · <code>flow-client.mjs</code> · <code>browser.mjs</code></td><td>사이트 로그인 실행기, 외부 주소 흐름과 간격, 요청 차단, <code>login</code>·<code>sites</code> 명령</td></tr>
+    <tr><td><code>agent/private/remote.py</code> (신규) · <code>agent/tools/access/cli.mjs</code> (신규) · <code>agent/bin/qwen</code></td><td>ssh, sftp, git, smb, aws, 블루투스, 키 찾기와 <code>qwen access</code> 명령</td></tr>
+    <tr><td><code>agent/private/vault.py</code> · <code>agent/catalog/bridge.py</code></td><td>사이트·접속 대상·이력 보관, 로그인 작업과 2차 인증 전달, 접속 경로</td></tr>
+    <tr><td><code>openclaude/src/local/ownerRun.ts</code> · <code>components/LoginPrompt.tsx</code> · <code>tools/BashTool/BashTool.tsx</code> · <code>utils/permissions/permissions.ts</code></td><td>계정·코드·접속 인증 입력 창, 대상별 승인, 원격 삭제 확인</td></tr>
+    <tr><td><code>agent/messenger/gateway.mjs</code> · <code>openclaude/src/commands/qwenLocal.ts</code> · <code>local/messenger.ts</code></td><td><code>/reload</code></td></tr>
+    <tr><td><code>defaults/manuals/quality/references/browser-site.md</code> · <code>access.md</code> (신규) · <code>index.mjs</code> · <code>knowledge/taxonomy.mjs</code> · <code>agent/core/launch.mjs</code></td><td>사이트 방문과 원격 접속 절차, 요청 연결, 세션 지침</td></tr>
+    <tr><td><code>agent/visual/own.mjs</code> (신규)</td><td>원격 제어 없는 Chromium으로 오너가 직접 로그인</td></tr>
+    <tr><td><code>openclaude/src/local/privacy.mjs</code> · <code>taskReview.ts</code> · <code>agent/knowledge/source.mjs</code></td><td>문장을 비밀번호로 가리던 규칙, 순간의 실패를 지식으로 저장·회수하던 규칙</td></tr>
+    <tr><td><code>agent/tests/browser/site-login.test.mjs</code> · <code>agent/tests/privacy/access.test.mjs</code> (신규) · <code>agent/tests/privacy/privacy.test.mjs</code> · <code>fixtures/site-app.mjs</code></td><td>테스트 12건 추가</td></tr>
+  </table></div>
+</section>
+<footer>측정 스크립트와 원자료는 세션 스크래치 폴더에 있으며 재부팅 시 지워질 수 있습니다. 다이어그램은 Mermaid로 그렸고 렌더러는 <code>vendor/mermaid.min.js</code>에서 불러옵니다.</footer>
+</main>
+</div>
+<script src="vendor/mermaid.min.js"></script>
+<script>
+(function(){
+  if(!window.mermaid){document.querySelectorAll('pre.mermaid').forEach(function(p){p.style.textAlign='left'});return}
+  var dark=matchMedia('(prefers-color-scheme: dark)').matches
+  var v=dark?{primaryColor:'#232529',primaryBorderColor:'#4b4f57',primaryTextColor:'#ecebe6',lineColor:'#8b897f',secondaryColor:'#1d1f23',tertiaryColor:'#1d1f23',
+      background:'#1d1f23',mainBkg:'#232529',clusterBkg:'#1d1f23',clusterBorder:'#33363c',edgeLabelBackground:'#1d1f23',actorBkg:'#232529',actorBorder:'#4b4f57',
+      signalColor:'#bdbbb2',signalTextColor:'#ecebe6',labelBoxBkgColor:'#232529',labelBoxBorderColor:'#4b4f57',noteBkgColor:'#18332e',noteTextColor:'#ecebe6',
+      activationBkgColor:'#33363c',sequenceNumberColor:'#16171a',loopTextColor:'#ecebe6',labelTextColor:'#ecebe6',stateBkg:'#232529',titleColor:'#ecebe6'}
+    :{primaryColor:'#fffdf9',primaryBorderColor:'#b9b2a2',primaryTextColor:'#1d1b17',lineColor:'#7a7466',secondaryColor:'#efece4',tertiaryColor:'#f6f4ef',
+      background:'#fffdf9',mainBkg:'#fffdf9',clusterBkg:'#f6f4ef',clusterBorder:'#ddd8cc',edgeLabelBackground:'#fffdf9',actorBkg:'#efece4',actorBorder:'#b9b2a2',
+      signalColor:'#4a463d',signalTextColor:'#1d1b17',labelBoxBkgColor:'#efece4',labelBoxBorderColor:'#b9b2a2',noteBkgColor:'#dcebe6',noteTextColor:'#1d1b17',
+      activationBkgColor:'#ddd8cc',sequenceNumberColor:'#fffdf9',loopTextColor:'#1d1b17',labelTextColor:'#1d1b17',titleColor:'#1d1b17'}
+  v.fontFamily='-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif'
+  v.fontSize='15px'
+  mermaid.initialize({startOnLoad:false,theme:'base',themeVariables:v,securityLevel:'strict',
+    flowchart:{curve:'basis',htmlLabels:true,padding:14,nodeSpacing:36,rankSpacing:46},
+    sequence:{useMaxWidth:true,mirrorActors:false,messageMargin:30,actorMargin:36},state:{useMaxWidth:true}})
+  mermaid.run({querySelector:'pre.mermaid'}).catch(function(e){console.error(e)})
+})()
+</script>
+</body>
+</html>
