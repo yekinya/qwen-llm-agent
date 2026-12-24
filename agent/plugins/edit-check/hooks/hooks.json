@@ -1,0 +1,12 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          { "type": "command", "command": "\"${QWEN4_NODE:-node}\" \"${CLAUDE_PLUGIN_ROOT}/check.mjs\"", "timeout": 8 }
+        ]
+      }
+    ]
+  }
+}

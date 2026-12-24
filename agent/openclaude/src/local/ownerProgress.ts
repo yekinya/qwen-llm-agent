@@ -18,7 +18,6 @@ export class OwnerProgress {
   private due=Infinity
   private changed=0
   private finished=0
-  private errors=0
   private last=''
   private resumed=0
   private paused=false
@@ -34,7 +33,7 @@ export class OwnerProgress {
     this.resumed=now
     this.paused=false
     this.due=now+5*minute
-    this.finished=this.errors=0
+    this.finished=0
     this.last=''
   }
   stop(job:string){
@@ -76,8 +75,7 @@ export class OwnerProgress {
       this.changed=at
       if(ok===undefined)return
       this.finished++
-      if(!ok)this.errors++
-      this.last=step.label+(ok?' 성공':' 실패')
+      this.last=step.label+(ok?' 성공':' 확인')
     }
   }
   snapshot(waiting=false,now=Date.now(),select?:(key:string,changed:number)=>boolean){
@@ -116,9 +114,8 @@ export class OwnerProgress {
       stalled?'정체 의심 · '+duration(idle)+' 동안 새 출력·결과 없음':null,stage,
       info.total?'계획 '+(info.done??0)+'/'+info.total:null,
       info.workers?'하위 작업 '+info.workers+'건 진행':null,
-      '도구 결과 '+this.finished+'건'+(this.errors?' (실패 '+this.errors+'건)':''),
+      '도구 결과 '+this.finished+'건',
       this.last?'최근 '+this.last:null,info.files?'변경 '+info.files+'개':null,
-      info.issues?'미해결 '+info.issues+'건':null,
       stalled?'장시간 실행 중일 수 있음 · /threads로 확인':null,
     ].filter(Boolean).join(' · ')
     const update={at:now,text,stalled}

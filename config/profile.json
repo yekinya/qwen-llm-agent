@@ -1,0 +1,25 @@
+{
+  "language": "한국어",
+  "systemPrompt": "",
+  "plugins": [],
+  "routes": [
+    { "prefix": "절친모드", "command": "bestie" },
+    { "prefix": "절친 모드", "command": "bestie" },
+    { "phrase": "AI 티를 없애", "command": "unslop" },
+    { "phrase": "UI를 다듬어", "command": "unslop" },
+    { "prefix": "화면 다듬기", "command": "unslop" },
+    { "prefix": "마켓플레이스 업데이트", "command": "plugin", "args": "marketplace update" },
+    { "prefix": "플러그인 새로고침", "command": "reload-plugins" },
+    { "prefix": "스킬 목록", "command": "skills" },
+    { "prefix": "플러그인 관리", "command": "plugin" },
+    { "prefix": "MCP 연결 목록", "command": "mcp" },
+    { "prefix": "훅 설정", "command": "hooks" },
+    { "prefix": "컨텍스트 사용량", "command": "context" },
+    { "prefix": "세션 정보", "command": "session-info" },
+    { "prefix": "공용 세션 목록", "command": "sessions" },
+    { "prefix": "권한 설정", "command": "permissions" },
+    { "prefix": "목표 설정", "command": "goal" },
+    { "prefix": "반복 실행", "command": "loop" },
+    { "prefix": "공유 메모", "command": "shared" }
+  ]
+}

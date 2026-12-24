@@ -56,13 +56,22 @@ qwen manual --os linux "Python 설치"
 | Docker와 Compose | [containers](../../agent/defaults/manuals/containers/SKILL.md) | 컨텍스트 및 데몬 확인 |
 | 장애 진단·복구 | [diagnostics](../../agent/defaults/manuals/diagnostics/SKILL.md) | [원인별 최소 확인](../../agent/defaults/manuals/diagnostics/references/triage.md)과 실패 후 재검증. [메인 스케줄러의 판정과 재시도 한도](incident-recovery.md) |
 
-최대 5개 주제, 본문 합계 4,100자까지 사용한다. 한도를 넘는 문서는 중간에서 자르지 않고 건너뛴다. 작업 종류나 실패 상태가 바뀌면 문서를 다시 선택한다. 오류가 나면 진단 절차를 우선하고 빌드 단계에는 명령 선택표를, 화면 검수 단계에는 시각 기준을 우선한다. 단순 조회나 매뉴얼과 무관한 일반 대화에는 공통 문서를 일괄 주입하지 않는다.
+자동 검색은 [로컬 지식 검색](knowledge.md)에서 문서 조각을 다시 선별해 최대 4개, 합계 2,200자까지 사용한다. 직접 조회와 검색기 장애 시에는 기존 선택기가 최대 5개 주제, 본문 합계 4,100자까지 사용한다. 한도를 넘는 문서는 중간에서 자르지 않고 건너뛴다. 작업 종류나 실패 상태가 바뀌면 문서를 다시 선택한다. 오류가 나면 진단 절차를 우선하고 빌드 단계에는 명령 선택표를, 화면 검수 단계에는 시각 기준을 우선한다. 단순 조회나 매뉴얼과 무관한 일반 대화에는 공통 문서를 일괄 주입하지 않는다.
 
 ### 작업 도중 스킬이 필요한 경우
 
-“이름 스킬을 다운받아서 작업해”처럼 설치와 작업을 함께 요청하면 프로젝트 등록부터 검사한다. 미등록이면 지정한 원본이나 설치 도구를 확인하고, 별도 지정이 없으면 스킬 카탈로그에서 찾는다. 직접 지정한 ID와 정확히 일치하는 원본이 하나이고 카탈로그가 검증한 경우 기존 권한 범위 안에서 설치를 진행한다. 한글 발음을 모델이 영문 ID로 추정했거나 원본이 여러 개면 저장소와 버전을 보고 선택한다.
+프로젝트에 이미 등록된 스킬을 먼저 확인한다. 사용자가 직접 지정한 원본이 없으면 [로컬 탐색기](../../agent/catalog/local_skills.py)가 프로젝트의 `skills/` 및 프로젝트와 사용자 홈의 `.agents/skills`, `.codex/skills`, `.claude/skills`, `.qwen/skills`를 검사한다. 요청 ID와 일치하는 디렉터리와 한 단계 아래의 스킬 모음을 지원한다. 예를 들어 `~/.codex/skills/모음/이름/SKILL.md`도 찾는다. 모델에는 관련 후보 경로와 버전만 전달한다.
 
-사용만 요청했을 때 미등록이면 **검색 후 설치**로 해당 스킬에 한해 검색과 설치를 요청할 수 있다. “설치하고 진행해”도 같은 의미다. **환경 다시 확인**은 등록 상태와 이미 요청한 검색을 다시 확인한다. 직접 입력에 로컬 원본을 주려면 프로젝트 안의 `./skills/이름`처럼 지정한다.
+설치 요청과 정확히 일치하는 로컬 원본 하나를 찾으면 외부 검색 없이 프로젝트에 등록한다. 사용만 요청했거나 이름을 추정했거나 같은 이름이 여럿이면 선택을 받는다. 로컬 원본의 파일과 실행 권한을 해시로 확인한다. 숨김 파일·키 파일·의존성 폴더는 제외하며 링크가 있거나 선택 뒤 내용이 달라진 사본은 거부한다. 원본을 수정하지 않고 `.agent/cli/config/skills/이름`에 복사한다. 로컬에 없으면 설치 도구나 공개 카탈로그를 확인한다.
+
+```sh
+qwen catalog search 이름 skill local
+qwen catalog search 이름 skill git
+qwen catalog install 이름 skill
+qwen catalog install 'owner/repo#이름' skill git
+```
+
+Git 체크아웃을 지정하면 로컬 사본으로 자동 대체하지 않는다. 같은 이름의 저장소가 있어도 스킬 선언과 커밋을 확인한다. 찾지 못하면 확인된 로컬 경로를 선택하거나 직접 입력에 `https://github.com/owner/repo`를 지정할 수 있다. 일반 원본 질문에서는 프로젝트 안의 `./skills/이름` 경로도 받는다. **환경 다시 확인**은 새 등록과 로컬 원본만 한 번 점검한다. 결과가 같으면 필요한 원본을 오너 조치로 남긴다.
 
 등록이 확인되면 스킬을 열고 별도 실행기나 패키지가 필요한지 확인한 뒤 원래 작업을 이어 간다. 검색 실패, 권한 거절, 설치 후 미등록, 실행기 누락을 구별해 보고한다.
 
@@ -99,10 +108,10 @@ qwen manual --os linux "Python 설치"
 공통 문서는 `agent/defaults/manuals/<주제>/SKILL.md`에 두고 추가 자료는 같은 폴더의 `references/`에 둔다. 선택 규칙이나 실행기 코드를 수정했다면 번들을 다시 빌드한다. 문서 본문만 바뀌면 새 작업에서 다시 읽는다.
 
 ```sh
-cd ~/llm/qwen4/agent
-node --test tests/manuals.test.mjs
+cd ~/llm/geurim-agent/agent
+node --test tests/knowledge/manuals.test.mjs
 (cd openclaude && ../bin/bun run scripts/build.ts)
-node --test --test-concurrency=2 tests/*.test.mjs
+node --test --test-concurrency=2 tests/**/*.test.mjs
 python3 -IB -m unittest discover -s tests -p 'test_*.py'
 ```
 

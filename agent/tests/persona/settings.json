@@ -1,0 +1,30 @@
+{
+  "enabled": true,
+  "strength": 1,
+  "pin": null,
+  "learn": true,
+  "dialect": "light",
+  "lexicon": true,
+  "expressions": [],
+  "bestie": {"allowed": true, "slang": "light"},
+  "allowBanmal": false,
+  "dynamics": {
+    "increments": [0.2, 0.15],
+    "cap": 1.5,
+    "relaxAfter": 3,
+    "relaxTurns": 2,
+    "variation": 0.08,
+    "dominance": 0.35,
+    "decay": 0.5,
+    "historyRate": 0.08,
+    "confidenceSamples": 12,
+    "baselineWeight": 0.55,
+    "threadWeight": 0.3,
+    "turnWeight": 0.6
+  },
+  "voice": {
+    "maxLines": 12,
+    "timeoutMs": 8000,
+    "threshold": 0.55
+  }
+}

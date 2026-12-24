@@ -1,0 +1,46 @@
+{
+  "token": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "cn": "2020202020202020202020202020202020202020202020202020202020202020",
+  "sn": "4040404040404040404040404040404040404040404040404040404040404040",
+  "proof": "ba6b66c3d10f30879a5fee0458e6a8587680bb0794c71d65ac2a2f6b2c18f3a5",
+  "c2s": "2d424427c1c05eaab997296d8913918c8f20bba995c7eca8882736fca3b10dd1",
+  "s2c": "c03742b0e9d77decbed18255d4829b8ee289ff221cab5e7de4c4207d1713c600",
+  "examples": [
+    {
+      "name": "gen.cancel",
+      "rid": 9,
+      "kind": 0,
+      "body": {
+        "rid": 7
+      },
+      "hex": "51570118001000040000000900000019a92953dfeb1550f47e73df1da12480eb2b93d223208b20681c"
+    },
+    {
+      "name": "gen.end",
+      "rid": 7,
+      "kind": 1,
+      "body": {
+        "stop": "stop",
+        "usage": {
+          "prompt": 5,
+          "cached": 2,
+          "completion": 4,
+          "tps": 77,
+          "ttftMs": 40
+        }
+      },
+      "hex": "51570119001000030000000700000063501103fbe0428fba1c102e8aa1ba34634025ea7dd1119b094990a05c53b2cf1122f0db901f7e9b1d97f9284e764af041d21f729f2212f9fb00c5f06fc1098166ad237df46f4a2fdf35134f8124e9a5fc8bcff7a2befb6473d05cad3933021f3481ba8d"
+    },
+    {
+      "name": "model.status",
+      "rid": 0,
+      "kind": 2,
+      "body": {
+        "model": "qwen4",
+        "status": "ready",
+        "progress": 100
+      },
+      "hex": "5157011a00200001000000000000004150111de0eb57c1a204412b92b4f62c631974f86ed547d40149daf0415ba3df4a3ae9d5c20e709f0797ee79567e57e212c05f4c02ca2ef542c4a5219f8137588896"
+    }
+  ]
+}

@@ -50,7 +50,7 @@ export class MessengerSession {
     const pair = this.pending.get(code?.toUpperCase())
     if (action !== 'subscribe' || !pair || pair.platform !== platform || pair.expires <= this.clock()) return '인증 코드를 확인하세요. 봇 DM에서 subscribe를 보내 새 코드를 받을 수 있습니다.'
     this.revoke(platform)
-    this.grants.set(platform, {key: pair.key, result: ''})
+    this.grants.set(platform, {key: pair.key, result: '', reply: pair.reply, since: this.clock()})
     return platform + ' 구독 완료 · 이제 같은 봇 DM에 작업을 입력하세요.'
   }
 
@@ -77,7 +77,7 @@ export class MessengerSession {
       }
       if (this.pending.size >= 128) return
       const code = randomBytes(6).toString('hex').toUpperCase()
-      this.pending.set(code, {platform: m.platform, key, expires: now + ttl})
+      this.pending.set(code, {platform: m.platform, key, reply: m.reply, expires: now + ttl})
       return m.reply('5분 안에 Qwen 터미널에 입력하세요 · /subscribe ' + m.platform + ' ' + code)
     }
     if (grant?.key !== key || !input) return
@@ -94,6 +94,13 @@ export class MessengerSession {
     const id = randomUUID()
     const job = {id, platform: m.platform, key, input, reply: m.reply, state: 'queued'}
     this.jobs.set(id, job)
+  }
+
+  async hubNotice(platform, at) {
+    const grant = this.grants.get(platform)
+    if (!grant?.reply || !Number.isSafeInteger(at) || at <= grant.since || at > this.clock()) return
+    grant.since = at
+    await grant.reply('새 업무 알림이 있습니다. 소유자 터미널에서 qwen life inbox로 확인하세요.')
   }
 
   next() {

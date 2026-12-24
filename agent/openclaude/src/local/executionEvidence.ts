@@ -44,6 +44,7 @@ export function observe(t:Ledger, name:string, input:Record<string,unknown>, ok:
       /File has been modified since read/i.test(body) ? '읽은 후 파일 변경됨' :
       /operation not permitted|\bEPERM\b/i.test(body) ? 'EPERM' : /permission denied|\bEACCES\b/i.test(body) ? '권한 거부' :
       /\bEISDIR\b/i.test(body) ? '폴더에 파일 읽기 요청' :
+      /String to replace not found|matches of the string to replace/i.test(body) ? '편집 문자열 불일치' :
       /not found|file does not exist|\bENOENT\b/i.test(body) ? '경로 또는 명령 없음' : /timeout|timed out/i.test(body) ? '시간 초과' : '호출 실패'
     const build=cmd&&toolKind(name,input)==='빌드'?reasonOf(body):''
     t.failureDetail = (codex ? 'codex exec' : name.slice(0,60)) + ' · ' + cause+

@@ -1,0 +1,40 @@
+--- a/doc/tech/hub-architecture.md
++++ b/doc/tech/hub-architecture.md
+@@ -105,7 +105,7 @@
+ | `mail.received`, `mail.sent` 주소 | 연락처 `harvest_addresses` | 주고받은 주소를 연락처의 "메일에서 수집" 그룹으로 |
+ | 연락처 `contact.*` | 메일 `directory_sync`, 캘린더 `birthdays_sync` | 보낸 사람 카드·주소 자동 완성용 사본, 생일 캘린더 |
+ | `mail.invite`(ICS 원문 포함) | 캘린더 `events_import_ics` → 결과 ref를 메일 `invite_status_set`으로 | 초대 수락·일정 연결 |
+-| `intent.request`(`target`, `action`, `args`) | 대상 앱의 공개 도구(`compose_open`, `window_show` 등, 승인 `none`인 것만) | 연락처 창의 "메일 보내기", 캘린더의 "관련 메일 보기" |
++| `intent.request`(`target`, `action`, `args`) | 대상 앱의 공개 도구(`compose_open`, `window_show`, `document_open` 등, 승인 `none`인 것만) | 연락처 창의 "메일 보내기", 캘린더의 "관련 메일 보기", 메일 첨부의 문서 보기 |
+ | 캘린더 `alarm.due` 또는 `alarms_list` 조회 | life 알림 | 알림 시각 판단과 보고는 허브가 한다 |
+ 
+ 각 앱은 다른 앱의 데이터를 자기 저장소에 **사본**으로만 갖는다. 사본은 허브가 넣어 준 것이며 원본 수정은 원본 앱 도구로만 한다.
+@@ -116,7 +116,7 @@
+ - 모델 호출
+ - 다른 앱 접근
+ - 허브 저장소 접근
+-- 실행 인자로 업무 지시 받기. 창 열기는 `window_show`로만 한다.
++- 실행 인자로 업무 지시 받기. 창 열기는 허브가 승인 없는 표시 도구(`window_show`, `compose_open`, `document_open`)로 요청한다.
+ 
+ ## 메일 업무 예
+ 
+@@ -144,6 +144,7 @@
+ | [모델 보기](../../agent/hub/pseudonym.mjs) · [날짜](../../agent/hub/dates.mjs) | 모델에게 가는 바퀴살·색인 결과의 이메일 주소를 세션별 토큰(`u<8자리>@도메인`)으로 바꾸고, 도구 인자의 토큰은 원래 주소로 되돌린다. 날짜 필드(`date`, `at`, `start`, `end`, `due`, `*_at`)의 숫자 시각과 UTC 문자열은 `2026-12-12T12:49:26+09:00`처럼 현지 시각으로 바꾼다. 숫자 그대로 주었을 때 모델이 12월 12일 메일을 19일로 보고한 실측이 있다. |
+ | [앱 사이 흐름](../../agent/hub/flows.mjs) | 메일 주소를 연락처로 수집하고, 연락처 사본을 메일·캘린더에 넣고, 초대를 일정으로 옮기고, 창 이동 요청을 대상 앱에 전달한다. 캘린더 `alarms_list`로 48시간 안의 알림을 허브가 예약해 보고한다. 기존 메일 DB의 연락처·일정은 오너가 `qwen hub migrate contacts\|calendar`로 한 번 이전한다. |
+ | [연락처](../../agent/plugins/contacts/hub.json) · [캘린더](../../agent/plugins/calendar/hub.json) · [공용 서버](../../agent/hub/spoke-server.mjs) | 메일과 같은 소스에서 앱별로 빌드한 독립 번들(`com.qwen.localcontacts`, `com.qwen.localcalendar`)이다. 각자 SQLCipher DB, 키체인 항목, 엔진 소켓, MCP 서버를 갖는다. |
++| [문서](../../agent/plugins/documents/hub.json) · [Node MCP 서버](../../agent/plugins/documents/mcp/server.mjs) | 하네스가 세션 시작 때 허브로 알린 프로젝트의 스레드 등록과 쓰기 권한을 확인한다. 임대 중 라이브러리를 감시해 생성·저장·열기 메타데이터만 전달한다. 회상은 `documents_list`, 본문은 `document_read`로 조회한다. 메일 첨부는 `document_open`으로 표시하며, 문서 앱이 꺼져 있으면 메일이 요청 ID로 미리보기를 찾아 기본 앱으로 연다. |
+ | [메일 분류](../../agent/hub/jobs/mail-triage.json) · [실행기](../../agent/hub/jobs.mjs) | 새로 받은 메일이 있으면 오너 활동과 추론 슬롯을 확인한다. 최소 15분 간격으로 한 번에 한 작업만 `.agent-local/hub/jobs/<작업ID>/`에서 `agent/bin/qwen -p --verbose --output-format stream-json`으로 실행한다. 활동 ID를 대조한 뒤 판단과 이유를 암호화 색인에 기록한다. |
+ | [보고](../../agent/hub/reports.mjs) · [정책](../../agent/hub/policy.mjs) | 설치 폴더인 `qwen4/`의 life 알림함과 아침 시각·시간대를 사용한다. 기본 즉시 알림은 VIP, 답장 필요, 24시간 이내 마감이다. 조용한 시간(22시부터 다음 날 7시까지)에는 보류하고 나머지는 아침에 묶는다. OS와 메신저에는 일반 문구만 보낸다. 메신저는 오너가 켠 경우 해당 프로젝트의 승인된 구독에만 전달한다. |
+ 
+@@ -170,9 +171,9 @@
+ | 2 | 문서 플러그인의 40턴 하위 에이전트(`plugins/documents/gate/gate.mjs`) | B |
+ | 3 | 메일·연락처·캘린더가 한 프로세스·한 DB이고 서로 import·쓰기 | C |
+ | 4 | 앱 안의 자체 스케줄(IDLE·폴링, 큐 30초, 틱 20초, CardDAV 15분, 캘린더 5분, 숨은 창 자동 생성) | A(메일) · C(연락처·캘린더) |
+-| 5 | 메일 → 문서 CLI 직접 실행(`qwen.rs` `open_in_documents`) | C |
++| 5 | 메일 → 문서 CLI 직접 실행(`qwen.rs` `open_in_documents`) | 해결(D1) |
+ | 6 | MCP 계약 없음: 실행 인자·정규식·HTTP 호출, 결과가 창에만 남음 | A |
+-| 7 | 허브가 앱 저장소를 직접 읽음(`tools/recall/recall.mjs`의 문서 색인) | D |
++| 7 | 허브가 앱 저장소를 직접 읽음(`tools/recall/recall.mjs`의 문서 색인) | 해결(D1) |
+ | 8 | `addons/google-mail`·`google-calendar`가 메일·캘린더 앱과 관심사 중복 | D |
+ 
+ - **A 계약 기반**: 앱 MCP 규약과 공용 라이브러리, 메일 MCP 서버, 허브의 MCP 클라이언트·스케줄·임대·변경 수신·색인, 헤드리스 메인 작업. 메일 자체 스케줄을 끈다.

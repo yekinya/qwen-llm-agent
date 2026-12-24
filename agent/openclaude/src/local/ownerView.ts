@@ -1,11 +1,41 @@
 import type { Message, AssistantMessage } from '../types/message.js'
+import { useEffect, useMemo, useReducer, useState } from 'react'
 import { stringWidth } from '../ink/stringWidth.js'
 import { invalidReceipt, ownerReport } from './ownerReport.mjs'
+import { displayAnswer, needsReveal } from './ownerDisplay.mjs'
+
+// Only completed answers in the terminal projection need a lookup. Hold
+// those rows until the reply or timeout so the alias never flashes first.
+export function useOwnerView(messages: Message[], columns: number, rows: number, running: boolean) {
+  const [answers] = useState(() => new WeakMap<Message, Message>())
+  const [revision, refresh] = useReducer(n => n + 1, 0)
+  const view = useMemo(() => process.env.QWEN4_AGENT_CONTEXT
+    ? ownerView(messages, columns, rows, running) : messages, [messages, columns, rows, running])
+  const {ready, pending} = useMemo(() => {
+    const pending: Message[] = []
+    const ready = view.flatMap(m => {
+      const answer = answers.get(m)
+      if (answer) return [answer]
+      if (!process.env.QWEN4_AGENT_CONTEXT || !needsReveal(m)) return [m]
+      pending.push(m)
+      return []
+    })
+    return {ready, pending}
+  }, [view, answers, revision])
+  useEffect(() => {
+    if (!pending.length) return
+    let active = true
+    void Promise.all(pending.map(async m => answers.set(m, await displayAnswer(m))))
+      .then(() => { if (active) refresh() })
+    return () => { active = false }
+  }, [answers, pending])
+  return ready
+}
 
 // Cache immutable completed response blocks across status ticks and later turns.
 const reports = new WeakMap<AssistantMessage, {first: AssistantMessage; blocks: number; request: string; columns: number; rows: number; value: AssistantMessage}>()
 
-export function ownerView(messages: Message[], columns: number, rows: number): Message[] {
+export function ownerView(messages: Message[], columns: number, rows: number, running = false): Message[] {
   const output: Message[] = []
   let draft: AssistantMessage[] = [], request = '', planId = '', handoff = ''
   function flush() {
@@ -29,11 +59,24 @@ export function ownerView(messages: Message[], columns: number, rows: number): M
     draft = []
   }
   const hidden = new Set<string>()
+  // Only the presentation changes. Keep every call/result pair in the real
+  // transcript for recovery and explicit inspection. Never hide user decisions.
+  for (const m of messages) {
+    if (m.type !== 'user' || !Array.isArray(m.message.content)) continue
+    for (const b of m.message.content)
+      if (b.type === 'tool_result' && b.is_error) hidden.add(b.tool_use_id)
+  }
   for (let m of messages) {
     if (m.type === 'assistant') {
       const content = m.message.content.filter(block => {
-        if (block.type === 'tool_use' && block.name === 'PlanWork') planId = block.id
-        if (block.type !== 'tool_use' || block.name !== 'Agent') return true
+        if (block.type !== 'tool_use') return true
+        draft = []
+        if (block.name === 'PlanWork') planId = block.id
+        if (block.name === 'AskUserQuestion') { hidden.delete(block.id); return true }
+        const cmd = (block.input as {command?: string} | undefined)?.command
+        const lookup = ['WebSearch','WebFetch'].includes(block.name) ||
+          (block.name === 'Bash' && typeof cmd === 'string' && /\bqwen\s+browser\s+(?:search|read)\b/.test(cmd))
+        if (block.name !== 'Agent' && !lookup && !hidden.has(block.id)) return true
         hidden.add(block.id)
         return false
       })
@@ -68,6 +111,8 @@ export function ownerView(messages: Message[], columns: number, rows: number): M
       if (blocks.some(b => b.type === 'text') && !blocks.some(b => b.type === 'tool_use')) draft.push(m)
     } else { if (m.type === 'assistant') flush(); output.push(m) }
   }
-  flush()
+  // The next block may still be a tool call. Do not flash a narration of a
+  // recoverable failure before we know whether this is the final answer.
+  if (!running) flush()
   return output
 }

@@ -1,0 +1,13 @@
+{
+  "id": "naver-web",
+  "capability": "search",
+  "default": true,
+  "browserSearch": {
+    "url": "https://search.naver.com/search.naver",
+    "param": "query",
+    "match": "(?:네이버|\\bnaver\\b)",
+    "prefer": "[가-힣]"
+  },
+  "trigger": "(?:네이버|\\bnaver\\b)(?!\\s*(?:쇼핑|shopping|플러스\\s*스토어))(?:\\s*통합\\s*검색)?",
+  "interactive": true
+}

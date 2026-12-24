@@ -11,6 +11,7 @@ from pathlib import Path
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here))
 from bridge import session_transport
+from local_skills import TREES
 
 
 def brew(args):
@@ -46,11 +47,16 @@ def main():
     root = Path.cwd().resolve()
     node = Path(shutil.which('node') or '/usr/bin/node').resolve()
     scratch = root / '.agent-local'
+    home = str(Path.home().resolve())
+    # Keep HOME in scratch. Grant read access only to the shared skill roots.
+    reads = ''.join('\n(allow file-read* (subpath (string-append (param "SKILL_HOME") "/' + tree + '")))'
+                    for tree in TREES)
     env = dict(PATH=f'{node.parent}:/Library/Developer/CommandLineTools/usr/bin:/usr/bin:/bin', HOME=str(scratch),
                LANG='en_US.UTF-8', DEVELOPER_DIR='/Library/Developer/CommandLineTools', OPENSSL_CONF='/dev/null',
-               QWEN4_WORKSPACE=str(root), TMPDIR=str(scratch / 'tmp'))
+               QWEN4_WORKSPACE=str(root), QWEN4_SKILL_HOME=home, TMPDIR=str(scratch / 'tmp'))
     command = ['/usr/bin/sandbox-exec', '-D', 'WORKSPACE=' + str(root), '-D', 'AGENT=' + str(here.parent),
-               '-D', 'NODE=' + str(node), '-D', 'TTY=/dev/null', '-p', (here.parent/'workspace.sb').read_text(),
+               '-D', 'CONFIG=' + str(here.parent.parent/'config'), '-D', 'NODE=' + str(node), '-D', 'TTY=/dev/null', '-D', 'SKILL_HOME=' + home,
+               '-p', (here.parent/'sandbox/workspace.sb').read_text() + reads,
                '/Library/Developer/CommandLineTools/usr/bin/python3', '-IB', str(here/'cli.py'), *args]
     with session_transport(command, env):
         return subprocess.run(command, env=env).returncode

@@ -1,0 +1,483 @@
+{
+  "base": {
+    "default": "sample",
+    "gateway": {
+      "heartbeatMs": 10000,
+      "timeoutMs": 30000,
+      "resumeSec": 30,
+      "maxBufferedDeltas": 1024
+    },
+    "models": {
+      "sample": {
+        "label": "테스트 모델",
+        "connector": {
+          "engine": "llama",
+          "alias": "local/sample",
+          "socket": "sample.sock"
+        },
+        "files": {
+          "model": "local files/example-00001-of-00002.gguf"
+        },
+        "reasoning": {
+          "transport": "template-effort",
+          "levels": [
+            "small",
+            "large"
+          ],
+          "default": "large",
+          "server": "small",
+          "background": "large",
+          "off": "small"
+        },
+        "aliases": [
+          "test"
+        ],
+        "memory": {
+          "solo": {
+            "context": 4096,
+            "parallel": 1,
+            "kvUnified": false,
+            "batch": 1024,
+            "ubatch": 512,
+            "flashAttention": "on",
+            "sleepIdleSeconds": 0,
+            "cacheType": {
+              "k": "bf16",
+              "v": "iq4_nl"
+            },
+            "speculative": {
+              "type": "ngram-mod",
+              "ngramMatch": 64,
+              "ngramMin": 1,
+              "ngramMax": 32
+            },
+            "args": [
+              "--example",
+              "a b",
+              "$HOME",
+              ""
+            ]
+          },
+          "coresident": {
+            "context": 131072,
+            "parallel": 2,
+            "kvUnified": false,
+            "batch": 1024,
+            "ubatch": 512,
+            "flashAttention": "on",
+            "sleepIdleSeconds": 0,
+            "cacheType": {
+              "k": "bf16",
+              "v": "iq4_nl"
+            },
+            "speculative": {
+              "type": "ngram-mod",
+              "ngramMatch": 64,
+              "ngramMin": 1,
+              "ngramMax": 32
+            },
+            "args": [
+              "--example",
+              "a b",
+              "$HOME",
+              ""
+            ]
+          },
+          "idleReleaseSeconds": 300,
+          "fallback": "swap"
+        }
+      }
+    }
+  },
+  "valid": [
+    [
+      "memory.solo.context",
+      16777216
+    ],
+    [
+      "memory.solo.parallel",
+      32
+    ],
+    [
+      "memory.solo.sleepIdleSeconds",
+      86400
+    ],
+    [
+      "memory.solo.batch",
+      65536
+    ],
+    [
+      "memory.solo.ubatch",
+      1
+    ],
+    [
+      "memory.solo.speculative",
+      {
+        "type": "none"
+      }
+    ],
+    [
+      "memory.solo.flashAttention",
+      "off"
+    ],
+    [
+      "reasoning.background",
+      null
+    ],
+    [
+      "reasoning.off",
+      null
+    ],
+    [
+      "reasoning.server",
+      "off"
+    ],
+    [
+      "reasoning.transport",
+      {
+        "llama": "enable-thinking"
+      }
+    ],
+    [
+      "files.mmproj",
+      "local files/vision.gguf"
+    ],
+    [
+      "connector.socket",
+      "sample-1.sock"
+    ],
+    [
+      "memory.coresident.maxMemory",
+      "30G"
+    ]
+  ],
+  "invalid": [
+    [
+      "connector.engine",
+      "remote"
+    ],
+    [
+      "unknown",
+      true
+    ],
+    [
+      "connector.x",
+      1
+    ],
+    [
+      "connector.host",
+      "localhost"
+    ],
+    [
+      "connector.port",
+      1023
+    ],
+    [
+      "connector.port",
+      65536
+    ],
+    [
+      "connector.alias",
+      "-alias"
+    ],
+    [
+      "engines",
+      [
+        "llama",
+        "llama"
+      ]
+    ],
+    [
+      "engines",
+      [
+        "llama",
+        "other"
+      ]
+    ],
+    [
+      "legacyOptions",
+      1
+    ],
+    [
+      "files.model",
+      ""
+    ],
+    [
+      "files.model",
+      "local/../out"
+    ],
+    [
+      "files.model",
+      "/tmp/m"
+    ],
+    [
+      "files.model",
+      "C:/models/test"
+    ],
+    [
+      "files.draft",
+      "../escape"
+    ],
+    [
+      "files.mmproj",
+      "/mmproj"
+    ],
+    [
+      "files.mmproj",
+      {
+        "llama": "../escape"
+      }
+    ],
+    [
+      "files.invalid",
+      "x"
+    ],
+    [
+      "memory.solo.unknown",
+      true
+    ],
+    [
+      "memory.solo.context",
+      4095
+    ],
+    [
+      "memory.solo.context",
+      16777217
+    ],
+    [
+      "memory.solo.parallel",
+      0
+    ],
+    [
+      "memory.solo.parallel",
+      33
+    ],
+    [
+      "memory.solo.parallel",
+      true
+    ],
+    [
+      "memory.solo.parallel",
+      {
+        "llama": 0
+      }
+    ],
+    [
+      "memory.solo.batch",
+      65537
+    ],
+    [
+      "memory.solo.ubatch",
+      1025
+    ],
+    [
+      "memory.solo.ubatch",
+      0
+    ],
+    [
+      "memory.solo.kvUnified",
+      1
+    ],
+    [
+      "memory.solo.flashAttention",
+      "true"
+    ],
+    [
+      "memory.solo.cacheType.k",
+      "q8"
+    ],
+    [
+      "memory.solo.cacheType.v",
+      null
+    ],
+    [
+      "memory.solo.cacheType.other",
+      "f16"
+    ],
+    [
+      "memory.solo.speculative.type",
+      "draft"
+    ],
+    [
+      "memory.solo.speculative.ngramMatch",
+      0
+    ],
+    [
+      "memory.solo.speculative.ngramMatch",
+      65
+    ],
+    [
+      "memory.solo.speculative.foo",
+      1
+    ],
+    [
+      "memory.solo.sleepIdleSeconds",
+      -1
+    ],
+    [
+      "memory.solo.sleepIdleSeconds",
+      86401
+    ],
+    [
+      "memory.solo.sleepIdleSeconds",
+      1.5
+    ],
+    [
+      "memory.solo.args",
+      "--host"
+    ],
+    [
+      "memory.solo.args",
+      [
+        123
+      ]
+    ],
+    [
+      "memory.solo.args",
+      [
+        "--port=7777"
+      ]
+    ],
+    [
+      "memory.solo.args",
+      [
+        "--model"
+      ]
+    ],
+    [
+      "memory.solo.args",
+      [
+        "-m=other"
+      ]
+    ],
+    [
+      "memory.solo.args",
+      [
+        "--alias=x"
+      ]
+    ],
+    [
+      "memory.solo.args",
+      [
+        "--model-dir"
+      ]
+    ],
+    [
+      "memory.solo.args",
+      [
+        "--served-model-name=x"
+      ]
+    ],
+    [
+      "memory.solo.args",
+      [
+        "--host"
+      ]
+    ],
+    [
+      "memory.solo.args",
+      [
+        "a\u0000b"
+      ]
+    ],
+    [
+      "reasoning.levels",
+      []
+    ],
+    [
+      "reasoning.levels",
+      [
+        "small",
+        "small",
+        "large"
+      ]
+    ],
+    [
+      "reasoning.levels",
+      [
+        "small",
+        "large",
+        false
+      ]
+    ],
+    [
+      "reasoning.levels",
+      [
+        "small",
+        "large",
+        ""
+      ]
+    ],
+    [
+      "reasoning.default",
+      "unknown"
+    ],
+    [
+      "reasoning.background",
+      "medium"
+    ],
+    [
+      "reasoning.off",
+      "bad"
+    ],
+    [
+      "reasoning.server",
+      "bad"
+    ],
+    [
+      "reasoning.preset",
+      "other"
+    ],
+    [
+      "reasoning.transport",
+      "bad"
+    ],
+    [
+      "reasoning.transport",
+      {
+        "splash": "openai-effort"
+      }
+    ],
+    [
+      "reasoning.extra",
+      null
+    ],
+    [
+      "connector.socket",
+      "../bad.sock"
+    ],
+    [
+      "connector.socket",
+      "model.sock"
+    ],
+    [
+      "aliases",
+      [
+        "test",
+        "test"
+      ]
+    ],
+    [
+      "aliases",
+      [
+        "sample"
+      ]
+    ],
+    [
+      "memory.fallback",
+      "x"
+    ],
+    [
+      "memory.idleReleaseSeconds",
+      -1
+    ],
+    [
+      "memory.coresident.maxMemory",
+      "0G"
+    ],
+    [
+      "memory.coresident.parallel",
+      99
+    ]
+  ]
+}

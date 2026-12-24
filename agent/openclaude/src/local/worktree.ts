@@ -77,8 +77,8 @@ export async function manageWorktree(args: string, messages: Message[]): Promise
       if (matches.size !== 1) return '스레드 ID에 해당하는 워크트리를 하나로 정할 수 없습니다. /worktree list에서 작업 ID를 확인하세요.'
       id = [...matches][0]!
     }
-    if (action === 'merge') return argsv.length ? usage : (await helper('merge-tree.py', id)).stdout.trim()
-    if (action === 'new') await helper('prepare-tree.py', id, mode)
+    if (action === 'merge') return argsv.length ? usage : (await helper('worktree/merge-tree.py', id)).stdout.trim()
+    if (action === 'new') await helper('worktree/prepare-tree.py', id, mode)
     const version = locate(id)
     if (!version || realpathSync(version) !== version) return '워크트리를 찾을 수 없습니다 · ' + id
     const inbox = join(version, 'tasks')

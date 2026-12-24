@@ -8,6 +8,31 @@ export function testStage(spec: JobSpec) {
 
 export type TestEvidence = 'red' | 'green' | 'environment' | 'unverified'
 
+export function requiresTests(text: string) {
+  if (/테스트.{0,8}(?:하지\s*마|제외|생략|금지|작성만|없이)|(?:skip|no|without|do not run) tests?/i.test(text)) return false
+  return /(?:단위|통합|회귀|자동화)\s*테스트|테스트(?:를|도|까지)?\s*(?:실행|돌려|통과|수행)|\b(?:(?:regression|unit|integration) tests?|run (?:the )?tests?)\b/i.test(text)
+}
+
+// A build, a successful shell exit and an observed test run are independent.
+export function testReceipt(command: string, ok: boolean, output: unknown) {
+  if (!ok || /[;&|$<>`\r\n]|--(?:collect-only|dry-run|listTests)|-D(?:skipTests|maven.test.skip)/i.test(command)) return false
+  const cmd = command.trim()
+  const raw = Array.isArray(output) ? output.map(b => b?.type === 'text' ? b.text : '').join('\n') : String(output ?? '')
+  const body = raw.replace(/\x1b\[[0-9;]*m/g,'')
+  if (/\b[1-9]\d* (?:failed|errors?)\b|(?:ℹ|#)\s+fail [1-9]|^\s*FAIL(?:ED)?\b/im.test(body)) return false
+  if (/^(?:\.\/)?(?:mvnw?|gradlew?)\s+(?:[\w:-]+\s+)*(?:test|verify|[\w:-]+:test)(?:\s|$)/.test(cmd)) {
+    const results = [...body.matchAll(/Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)/g)]
+    if (results.length) return results.every(m=>!Number(m[2])&&!Number(m[3])) && results.some(m=>Number(m[1])>Number(m[4]))
+    return /\b[1-9]\d* tests? (?:passed|successful)\b/i.test(body)
+  }
+  if (/^(?:python3? -m )?pytest(?:\s|$)/.test(cmd)) return /\b[1-9]\d* passed\b/.test(body)
+  if (/^python3? -m unittest(?:\s|$)/.test(cmd)) {
+    const m=/Ran ([1-9]\d*) tests? in [^\n]+\n\s*OK(?: \(skipped=(\d+)\))?\s*$/m.exec(body)
+    return !!m && Number(m[1])>Number(m[2]??0)
+  }
+  return observedTest(cmd,ok,body)==='green'
+}
+
 // Do not trust a model's DONE label or the exit code of a trailing pipe.
 // Only direct runner invocations with observed output qualify as TDD evidence.
 export function observedTest(command: string, ok: boolean, output: unknown): TestEvidence | undefined {

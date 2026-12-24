@@ -1,3 +1,5 @@
+import { bindAssignments } from '../../../defaults/manuals/assignment.mjs'
+import { requiresTests } from './workerProtocol.js'
 import { specTarget } from './specWork.js'
 import { missingTestEvidence, textToolCall } from './workerProtocol.js'
 import { createPlanSchema, normalizeJobs, repairJobs, checkImplementationPlan } from './planInput.js'
@@ -55,7 +57,6 @@ export const PlanWorkTool = buildTool({
           ' Correction: inspect existing edits, repair remaining gaps in this assignment only. Return selectors and paths for integration.'}
       })
     }
-    else if (!parent && !installing) checkImplementationPlan(owner.expanded || owner.request, jobs)
     const partition = separateParentJoin(jobs, parent?.spec.childCount)
     jobs = partition.jobs
     for (const spec of repairing ? [] : jobs) {
@@ -71,12 +72,20 @@ export const PlanWorkTool = buildTool({
     // IDs are intentionally absent from the root correction payload.
     const definitions = repairing ? jobs : parent?.spec.plannedChildren?.length && !prior.length
       ? parent.spec.plannedChildren : nestOwnedJobs(jobs, !parent)
-    await tree.run(parent, definitions, signal, async (spec, job, inputs) => {
+    const lanes = owner.manual?.lanes ?? []
+    const steps = owner.manual?.steps ?? []
+    const scheduled: typeof definitions = repairing || installing ? definitions : bindAssignments(definitions, lanes, steps)
+    if (!parent && !installing && !repairing) checkImplementationPlan(owner.expanded || owner.request, scheduled)
+    await tree.run(parent, scheduled, signal, async (spec, job, inputs) => {
       if (web && job.testStage && (spec.id === 'red' || spec.id === 'green')) job.projectChecks = true
       const scope = workerScope()!
       const previous = tree.children(job.key)
+      const lane = lanes.find(l => l.id === spec.lane)
+      const step = steps.find(s => s.id === spec.step)
       const prompt = [
         spec.brief,
+        lane && '담당 절차 · ' + lane.id + ' · 인계할 근거 · ' + lane.evidence,
+        step && '담당 단계 · ' + step.id + ' · ' + step.label + ' · ' + step.evidence,
         job.attempt > 1 && 'Correction. Reuse verified work. Inspect only missing evidence with bounded reads. Previous failure (reference only): ' +
           (prior.find(j => j.key === job.key)?.detail ?? ''),
         previous.length && 'Previous child receipts. Reuse successes; correct only the failed IDs.\n' + describeResult(previous),
@@ -112,6 +121,8 @@ export const PlanWorkTool = buildTool({
       if (!report || report[1]!.toUpperCase() !== 'DONE') throw Error(compactLine(report?.[2] || result, 280))
       const missing = missingTestEvidence(job.testStage, job.testEvidence, job.projectChecks, job.buildPassed)
       if (missing) throw Error(missing)
+      if (spec.step==='control.checks' && requiresTests(spec.title+' '+spec.brief) && !job.testsObserved)
+        throw Error('회귀 검사 인계 보류 · 테스트 명령의 종료 상태와 실제 통과 건수 미확인')
       const detail = report[2]!.trim()
       if (!detail) throw Error('완료 근거 누락 · 마지막 진행 ' + job.detail)
       // Only an explicit deliverable qualifies for the one-line fast path.

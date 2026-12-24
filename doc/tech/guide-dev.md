@@ -1,32 +1,30 @@
 # 개발 및 실행 가이드
 
-이 Mac의 실행기는 `~/llm/qwen4/run.sh`다. 서버는 설치 경로에서 모델을 찾고, 에이전트는 시작할 때 선택한 디렉터리를 작업 대상으로 사용한다.
+이 Mac의 실행기는 `~/llm/geurim-agent/run.sh`다. 서버는 설치 경로에서 모델을 찾고, 에이전트는 시작할 때 선택한 디렉터리를 작업 대상으로 사용한다.
+
+등록된 모델의 세션별 선택은 `qwen --runtime ~/models/local.json`으로 지정한다. [모델 프로필과 하네스](harness.md)에 설정 예시와 지원 범위가 있다.
 
 ## 추론 엔진 선택
 
-Mac 터미널에서 어느 폴더에서든 `qwen engine`으로 저장된 기본값과 실제 실행 엔진을 확인한다. `qwen engine llama`는 llama.cpp로, `qwen engine splash`는 Splash로 전환한다. 각 명령은 진행 중인 추론 요청을 확인하고, 기존 서버를 종료한 뒤 같은 포트에서 새 서버가 준비되면 선택을 `runtime/engine`에 저장한다. 이미 실행 중이던 CLI는 작업을 마친 뒤 `/exit`로 닫고 같은 프로젝트에서 `qwen --continue`로 열면 새 엔진의 사고 강도·토큰 설정을 적용한다. 새 CLI에서는 `/옵션`으로 엔진과 한도를 확인한다.
+기본 모델은 `qwen4`이고 엔진은 Splash다. `qwen model status`는 저장된 선택과 실행 중인 서버를 함께 보여 준다. 모델을 바꾸려면 `qwen model qwen4` 또는 `qwen model muse-glimmer`를 사용한다. Qwen4에서는 `qwen engine llama` 또는 `qwen engine splash`로 엔진을 바꿀 수도 있다. Qwen4 엔진 설정은 Glimmer를 사용하는 동안에도 유지된다.
 
-동시 추론 기본값은 Splash 2개다. 슬롯 수는 Mac 터미널에서 `curl -fsS http://127.0.0.1:40401/status | python3 -c 'import json,sys; print(json.load(sys.stdin)["memory_plan"]["budget"]["concurrent_requests"])'`로 확인한다. 단일 슬롯으로 운영할 때는 진행 중인 요청을 마치고 `~/llm/qwen4/run.sh stop` 후 `QWEN4_SPLASH_CONCURRENCY=1 ~/llm/qwen4/run.sh serve`로 기동한다. CLI는 시작할 때 실제 슬롯 수를 읽는다. [병렬 압축 동작](../cli-agent.md#자동-압축과-동시-추론)
+전환 시 실행 중인 요청이 있으면 보류한다. 새 엔진 기동에 실패하면 이전 설정으로 복구한다. 게이트웨이가 `model.props`에 표시한 동시 요청 수로 병렬 요약 여부를 정한다. [전송 규약](model-protocol.md)
 
 Splash 1.8.1은 Homebrew의 `incoai/tap/splash`를 사용한다. 두 엔진이 같은 Qwen4 GGUF 세 조각을 읽고, Splash는 DFlash2 초안 모델과 BF16 비전 프로젝터를 추가로 읽는다. [모델 파일과 출처](../../README.md) · [Splash API](https://github.com/incoai/splash/blob/main/docs/api.md)
 
 ## 채팅만 실행
 
 ```sh
-~/llm/qwen4/run.sh serve
+~/llm/geurim-agent/run.sh serve
 ```
 
-서버가 준비되면 [브라우저 채팅 열기](http://127.0.0.1:40401/)를 선택한다. 서버가 이미 실행 중이면 주소만 연다. 같은 서버에 터미널 채팅 클라이언트로 접속할 수 있다. 모델 선택 화면이 뜨면 `qwen4`의 번호를 입력한다.
-
-```sh
-~/llm/qwen4/runtime/llama-cli --server-base http://127.0.0.1:40401 --reasoning off
-```
+작업 폴더에서 `~/llm/geurim-agent/run.sh chat`을 실행한다. 터미널 세션과 허브가 같은 게이트웨이를 쓴다.
 
 ## CLI 에이전트만 실행
 
 모델을 실행하기 전에도 `qwen manual git` 또는 `qwen manual --os linux 잠자기 방지`로 [공통 매뉴얼](common-manuals.md)을 미리 볼 수 있다. 대화 중에는 `/manual`과 `/result`를 사용한다.
 
-프로젝트 폴더로 이동해 `qwen`을 실행하면 ASCII 문자로 그린 여우와 입력창이 열린다. 현재 폴더가 샌드박스의 작업 경로가 된다. 실행기는 40401의 로컬 서버를 재사용하며 필요한 경우 서버를 기동한다.
+프로젝트 폴더로 이동해 `qwen`을 실행하면 ASCII 문자로 그린 고흐의 자화상과 입력창이 열린다. 현재 폴더가 샌드박스의 작업 경로가 된다. 실행기는 모델 게이트웨이를 재사용하며 필요한 경우 서버를 기동한다.
 
 ```sh
 cd /경로/내프로젝트
@@ -44,60 +42,59 @@ qwen
 자동화에서는 폴더를 명시한다. 아래 예제에서는 검색과 읽기 도구만 모델에 제공한다.
 
 ```sh
-~/llm/qwen4/agent/bin/qwen-local-cli.sh --workspace "$PWD" \
+~/llm/geurim-agent/agent/bin/qwen-local-cli.sh --workspace "$PWD" \
   --tools 'Glob,Grep,Read' -p '이 프로젝트의 진입점 파일을 찾아 역할을 알려줘.'
 ```
 
-웹 화면이 필요 없는 경우에는 첫 번째 터미널에서 `~/llm/qwen4/run.sh serve --no-ui`를 시작한 뒤 두 번째 터미널에서 CLI를 연다. 기존 명령 `~/llm/qwen4/run.sh agent`는 현재 폴더를 바로 선택한다. 대화 기록과 프로필은 작업 폴더의 `.agent/cli/`에 쓴다. 도구용 홈은 맥 사용자 홈이고 npm 캐시는 `.agent-local/.npm/`, Git 등 자식 프로세스의 `TMPDIR`은 `.agent-local/tmp/`다. 빌드 스크립트는 `AGENT_BUILD_DIR`로 `.agent-local/build/`를 사용할 수 있다. 프로젝트가 직접 지정한 출력 폴더와 Git 저장소 메타데이터는 각 도구의 설정을 따른다. [폴더 접근 규칙](../cli-agent.md)
+기존 명령 `~/llm/geurim-agent/run.sh agent`는 현재 폴더를 바로 선택한다. 대화 기록과 프로필은 작업 폴더의 `.agent/cli/`에 쓴다. 도구용 홈은 맥 사용자 홈이고 npm 캐시는 `.agent-local/.npm/`, Git 등 자식 프로세스의 `TMPDIR`은 `.agent-local/tmp/`다. 빌드 스크립트는 `AGENT_BUILD_DIR`로 `.agent-local/build/`를 사용할 수 있다. 프로젝트가 직접 지정한 출력 폴더와 Git 저장소 메타데이터는 각 도구의 설정을 따른다. [폴더 접근 규칙](../cli-agent.md)
 
-에이전트는 `/exit`로, 기본 서버는 `~/llm/qwen4/run.sh stop`으로 종료한다. 다른 포트에 띄운 서버는 그 터미널에서 `Ctrl+C`를 사용한다.
+에이전트는 `/exit`로, 기본 서버는 `~/llm/geurim-agent/run.sh stop`으로 종료한다.
 
 ## 상태 확인과 문제 진단
 
 | 확인할 내용 | 명령 | 기대 결과 |
 |---|---|---|
-| 서버 상태 | `curl -fsS http://127.0.0.1:40401/health` | `{"status":"ok"}` |
-| 모델 이름 | `curl -fsS http://127.0.0.1:40401/v1/models` | 목록에 `qwen4` |
-| 실제 구동값 | `qwen engine`과 `GET /v1/models` | Splash에서 `qwen4` 항목의 `owned_by`는 `splash`, 기본 `max_model_len`은 `500000`. llama.cpp는 `GET /props`의 `default_generation_settings.n_ctx`로 확인 |
-| 포트 점유 | `lsof -nP -iTCP:40401 -sTCP:LISTEN` | 의도한 서버가 `127.0.0.1:40401`을 수신 중 |
+| 서버 상태 | `qwen model status` | 기본 ID, 연결 수·종류, 모델별 처리·대기 수와 모드 |
+| 소켓 경로 | `node agent/bin/runtime-profile.mjs` | 개인 디렉터리 아래 `model.sock` |
+| 컨텍스트 | CLI에서 `/options` | 세션 및 서버 한도 |
 
-API 전용 서버에서 웹 루트 `/`의 404는 정상이다. 상태는 `/health`로 확인한다. 에이전트가 시작할 때 연결에 실패하면 40401의 서버와 모델 별칭부터 확인한다. 서버 한도는 사용을 마친 뒤 `serve --ctx-size 500000`처럼 지정하고 에이전트도 재시작한다. API 전용 구성이라면 이때 `--no-ui`도 함께 지정한다.
+엔진 인자는 `config/models.json`에서 수정하고 모델을 다시 적재한다. 실행 중인 작업을 먼저 마친다.
 
-macOS 폴더 경계, 훅 차단, 스킬·플러그인 등록, 버전 재사용은 `node --test ~/llm/qwen4/agent/tests/*.test.mjs`로 확인할 수 있다. 이 테스트는 임시 폴더 안에서 읽기·쓰기를 수행하고 이웃 폴더를 직접 지정하거나 링크를 경유한 쓰기가 거절되는지 검사한다.
+macOS 폴더 경계, 훅 차단, 스킬·플러그인 등록, 버전 재사용은 `node --test ~/llm/geurim-agent/agent/tests/**/*.test.mjs`로 확인할 수 있다. 이 테스트는 임시 폴더 안에서 읽기·쓰기를 수행하고 이웃 폴더를 직접 지정하거나 링크를 경유한 쓰기가 거절되는지 검사한다.
 
 ## 에이전트 소스를 바꿨을 때
 
 복원 포크의 TypeScript를 수정한 후에는 번들을 다시 빌드한다. 아래 명령은 기존에 설치한 프로젝트 전용 Bun을 사용한다.
 
 ```sh
-cd ~/llm/qwen4/agent/openclaude
+cd ~/llm/geurim-agent/agent/openclaude
 ../bin/bun install --frozen-lockfile --ignore-scripts
 ../bin/bun run scripts/build.ts
 ../bin/bun test src/services/api/openaiShim.test.ts
-node --test ../tests/owner-progress.test.mjs
-~/llm/qwen4/run.sh agent --version
+node --test ../tests/core/owner-progress.test.mjs
+~/llm/geurim-agent/run.sh agent --version
 ```
 
 Rust 소스는 `agent/native/`에 있다. 이 Mac에서는 다음 명령으로 잠금 파일에 고정한 의존성을 빌드하고 macOS용 훅 실행 파일과 Node 애드온을 `agent/bin/`에 설치한다. 시스템에 Cargo가 없으면 프로젝트의 `.agent-local/toolchains/rust/`를 사용한다. 빌드 캐시는 `.agent-local/build/native/`에 쌓인다.
 
 ```sh
-cd ~/llm/qwen4
+cd ~/llm/geurim-agent
 ./agent/native/build.sh
 ```
 
 설치된 CLI에는 실행 파일이 포함되어 있다. 작업 폴더에서 `qwen`을 새로 시작하면 새 번들과 훅이 적용된다. `first.md와 second.md를 비교해줘`처럼 파일을 명시하면 메인이 권한을 확인하고, 하위 에이전트가 작은 텍스트 파일을 한 턴에서 읽는다. 각 파일은 개별 `Read` 호출로 이력에 남는다. 모델이 세운 계획에서도 파일 읽기가 서로 독립적이라고 명시하면 같은 경로를 이용한다. 자동 묶음의 상한은 4개 파일, 합계 8 KiB다.
 
-워크트리 이벤트 수집기 `agent/tree-events.c`를 바꾸면 프로젝트 루트에서 macOS 실행 파일도 다시 빌드한다.
+워크트리 이벤트 수집기 `agent/worktree/tree-events.c`를 바꾸면 프로젝트 루트에서 macOS 실행 파일도 다시 빌드한다.
 
 ```sh
-/usr/bin/clang -O2 -Wall -Wno-deprecated-declarations -framework CoreServices -framework CoreFoundation agent/tree-events.c -o agent/bin/tree-events
+/usr/bin/clang -O2 -Wall -Wno-deprecated-declarations -framework CoreServices -framework CoreFoundation agent/worktree/tree-events.c -o agent/bin/tree-events
 ```
 
-정상 빌드는 `dist/cli.mjs`를 생성하며 이 설치본의 버전 표시는 `0.1.6 (Qwen4 Local CLI)`다. 실행 점검은 위의 읽기 전용 예제로 시작하고, 파일 도구를 바꿨다면 작은 테스트 프로젝트에서 **실패 출력 확인 → 코드 수정 → 같은 테스트 재실행**까지 확인한다. [구동 사양](architecture.md) · [파일 도구의 동작](../cli-agent.md)
+정상 빌드는 `dist/cli.mjs`를 생성하며 이 설치본의 버전 표시는 `0.1.6 (Geurim Agent)`다. 실행 점검은 위의 읽기 전용 예제로 시작하고, 파일 도구를 바꿨다면 작은 테스트 프로젝트에서 **실패 출력 확인 → 코드 수정 → 같은 테스트 재실행**까지 확인한다. [구동 사양](architecture.md) · [파일 도구의 동작](../cli-agent.md)
 
 ## 기본 언어, 프롬프트, 실행 경로
 
-CLI 공통 시스템 프롬프트는 `agent/launch.mjs`에서 구성한다. 여기에 작업 폴더의 `AGENTS.md`와 프로필의 `systemPrompt`를 추가한다. 기본 실행에서 Git 상태와 최근 커밋의 자동 조회는 꺼져 있다. [실행기](../../agent/launch.mjs)
+CLI 공통 시스템 프롬프트는 `agent/core/launch.mjs`에서 구성한다. 여기에 작업 폴더의 `AGENTS.md`와 프로필의 `systemPrompt`를 추가한다. 기본 실행에서 Git 상태와 최근 커밋의 자동 조회는 꺼져 있다. [실행기](../../agent/core/launch.mjs)
 
 작업 폴더에서 첫 실행 후 `.agent/cli/profile.json`을 편집하고 CLI를 다시 연다. 아래 예시는 프로젝트에 `plugins/editor`와 `mcp__docs__lookup` 도구가 있을 때 사용할 수 있다. `prefix`는 입력 첫머리에, `phrase`는 지정한 문구가 포함된 입력에 일치한다. 더 긴 문구가 우선하며 `args`는 명령에 먼저 전달할 고정 인자다.
 
@@ -114,7 +111,7 @@ CLI 공통 시스템 프롬프트는 `agent/launch.mjs`에서 구성한다. 여�
 }
 ```
 
-프로젝트 슬래시 명령은 `.claude/commands/이름.md`로 추가할 수 있다. 새 플러그인 폴더를 프로필에 등록했다면 재시작한 뒤 `/routes`에서 실제 이름을 확인한다. `-p` 모드에서는 터미널 UI가 필요한 명령이 목록에서 빠진다. [기본 프로필](../../agent/defaults/profile.json) · [훅과 권한](../cli-agent.md)
+프로젝트 슬래시 명령은 `.claude/commands/이름.md`로 추가할 수 있다. 새 플러그인 폴더를 프로필에 등록했다면 재시작한 뒤 `/routes`에서 실제 이름을 확인한다. `-p` 모드에서는 터미널 UI가 필요한 명령이 목록에서 빠진다. [기본 프로필](../../config/profile.json) · [훅과 권한](../cli-agent.md)
 
 ## MCP 연결과 도구 제공
 
@@ -191,7 +188,8 @@ Claude Code의 기본 워크트리는 프로젝트 안 `.claude/worktrees/<이�
 |---|---|
 | 지금 느려진 하위 작업 | 대화 중 `/threads`에서 경과 시간과 ‘병목 점검’ 확인 |
 | 방금 끝난 작업의 품질과 다음 실행 계획 | 같은 세션에서 `/evaluation` |
-| 여러 버전에서 모은 지식 | `/knowledge 아키텍처` 또는 `/knowledge Android` |
+| [지식 검색과 평가](knowledge.md) | `/knowledge 아키텍처`, `/knowledge recent`, `/knowledge feedback ID up` |
+| 여러 워크트리에서 모은 지식 | `/knowledge legacy 아키텍처` |
 | 세션별 결정과 검증 근거 | `/session-info`로 세션 ID를 확인한 뒤 프로젝트의 `.agent/history.noindex/<세션 ID>/` 열기 |
 | 직전 작업의 코딩 지식을 스킬로 인용 | `.agent/knowledge/`에서 해당 Markdown의 출처·검사 결과 확인 |
 

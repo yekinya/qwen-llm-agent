@@ -1,0 +1,14 @@
+{
+  "name": "워크벤치",
+  "shortName": "워크벤치",
+  "accent": "#0a64d9",
+  "apps": {
+    "mail":      { "name": "메일",      "from": "#1e9bff", "to": "#0a5fd6" },
+    "contacts":  { "name": "연락처",    "from": "#ffab41", "to": "#e95c14" },
+    "calendar":  { "name": "캘린더",    "from": "#ff6474", "to": "#d51e44" },
+    "documents": { "name": "문서",      "from": "#9975ff", "to": "#5b37ce" },
+    "hangul":    { "name": "한글 문서", "from": "#1cc9bc", "to": "#007e82" },
+    "disk":      { "name": "디스크",    "from": "#8199b6", "to": "#344865" },
+    "agent":     { "name": "워크벤치",  "from": "#537eff", "to": "#213bb0" }
+  }
+}

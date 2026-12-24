@@ -1,0 +1,11 @@
+{
+  "id": "google-mail",
+  "capability": "agenda",
+  "authorization": {"method":"oauth-desktop", "names":["지메일","구글메일","gmail","googlemail"], "access":"Gmail 읽기 전용"},
+  "trigger": "(?:지메일|구글\\s*메일|gmail).{0,10}일정",
+  "fields": [
+    "OAuth Desktop Client ID",
+    "OAuth Desktop Client Secret"
+  ],
+  "scope": "https://www.googleapis.com/auth/gmail.readonly"
+}

@@ -1,0 +1,5 @@
+{
+  "name": "contacts",
+  "version": "1.0.0",
+  "description": "연락처 조회, 동기화, 변경 피드와 오너 승인 동작"
+}

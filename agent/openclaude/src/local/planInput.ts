@@ -5,6 +5,9 @@ const id = z.string().regex(/^(?:main\/)?[a-zA-Z0-9_-]{1,32}$/, '작업 ID는 �
 export const createPlanSchema = () => z.object({
   jobs: z.array(z.object({
     id, title: z.string().min(1).max(100),
+    step: z.string().regex(/^[a-z]{1,24}\.[a-z]{1,24}$/).optional().describe('Optional selected wiki subtask, e.g. model.rules, view.components or control.checks. Group steps by deliverable.'),
+    lane: z.string().regex(/^[a-z]{1,24}$/).optional().describe('Selected wiki procedure ID for this deliverable, e.g. build or quality. Omit when uncertain.'),
+    writes: z.array(z.string().min(1).max(240)).max(32).optional().describe('Relative output file paths to serialize conflicting edits. Does not grant write access.'),
     brief: z.string().min(1).max(1600).describe('Bounded assignment, required inputs, output path or handoff, and acceptance check.'),
     after: z.array(id).max(12).optional().describe('IDs in this plan whose successful handoffs are required first.'),
     topics: z.array(z.string().min(1).max(45)).max(5).optional().describe('Shared artifact or interface names for relevant peer updates.'),

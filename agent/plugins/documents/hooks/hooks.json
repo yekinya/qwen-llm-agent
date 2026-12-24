@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {"hooks":[{"type":"command","command":"\"${QWEN4_NODE:-node}\" \"${CLAUDE_PLUGIN_ROOT}/mcp/register.mjs\"","timeout":3}]}
+    ],
+    "UserPromptSubmit": [
+      {"hooks":[{"type":"command","command":"\"${QWEN4_NODE:-node}\" \"${CLAUDE_PLUGIN_ROOT}/src/intake.mjs\"","timeout":100}]}
+    ]
+  }
+}

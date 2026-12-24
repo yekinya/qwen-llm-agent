@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Brand mark: a rounded work window with a spark for the assistant. -->
+  <g id="mark">
+    <rect x="9" y="31" width="84" height="84" rx="24" fill="none" stroke="currentColor" stroke-width="15"/>
+    <path d="M32 74H70" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round"/>
+    <path d="M104 2Q108 20 126 24Q108 28 104 46Q100 28 82 24Q100 20 104 2Z" fill="currentColor"/>
+  </g>
+</svg>

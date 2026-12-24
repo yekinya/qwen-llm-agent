@@ -16,7 +16,7 @@ const schema = lazySchema(() => z.strictObject({
   readTogether: z.boolean().optional().describe('True only when every listed file is explicitly named by the user, must be read immediately for this task, and can be read independently in any order. Omit for conditional or sequential work.'),
   files: z.array(z.object({path: z.string().max(1024), access: z.enum(['read','edit','write'])})).max(12).optional().describe('User-specified files and intended access for checking workspace and permission rules.'),
   tools: names.describe('Required execution tools, e.g. Read and Edit'),
-  sources: z.array(z.object({name: z.string(), path: z.string()})).max(8).describe('Skill installation sources provided by the owner, if any'),
+  sources: z.array(z.object({name: z.string(), path: z.string()})).max(8).describe('Only an exact existing source directory or GitHub repository URL supplied by the owner. Never infer a path or use the desired destination as a source. Use [] to discover installed local copies and catalog sources.'),
 }))
 export const PrepareTaskTool = buildTool({
   name: 'PrepareTask',
@@ -26,7 +26,7 @@ export const PrepareTaskTool = buildTool({
   isConcurrencySafe: () => false,
   userFacingName: () => '작업 조건 확인',
   async description() { return 'Verify task prerequisites before delegation' },
-  async prompt() { return 'Identify the exact scope, named skills, necessary programs and tool permissions from the original user request. Include each explicitly requested installation. Distinguish required and optional tools. This tool checks the real local registry, programs and permission rules. It does not grant access.' },
+  async prompt() { return 'Use the relevant workflow cards. Map each deliverable to its required feature and verification. Check the current registry before installing. List requested skills by exact ID. Service plugins are separate from skills and executables. For L2 connections plan host preparation, owner sign-in and consent, then host token exchange, scope check, encrypted storage and service verification. Only the local owner may initiate /life connect ID. Continue independent steps. Include each explicitly requested installation. Omit optional tools and never grant access.' },
   get inputSchema() { return schema() },
   renderToolUseMessage: ({outcome}) => outcome,
   async call(input, ctx) {

@@ -1,0 +1,49 @@
+(version 1)
+; danger-full-access: the agent's shell works like the owner's own terminal.
+; Installers, builds, GUI apps and system services are reachable.
+; This is protection against accidents, not a security boundary: a process
+; here can still start programs that run outside this profile.
+(allow default)
+
+; 1. Secrets stay closed, as in every other mode: the private vault and the
+;    login keychain, which holds the vault key and the messenger tokens.
+(deny file-read* file-write* (subpath (param "PRIVATE_VAULT")))
+(deny file-read* file-write* (subpath (string-append (param "OWNER_HOME") "/Library/Keychains")))
+
+; 2. The agent's own program files, unless the agent itself is the project.
+(deny file-write* (require-all (subpath (param "AGENT")) (require-not (subpath (param "WORKSPACE")))))
+
+(deny file-write* file-link (subpath (param "CONFIG")))
+
+; 3. Nothing is deleted, moved away or replaced outside the project, except in
+;    the places where installers and build tools keep their own files.
+;    The owner may add a tool location here. Never add a folder of documents.
+(deny file-write-unlink file-link
+  (require-all
+    (require-not (subpath (param "WORKSPACE")))
+    (require-not (require-any
+      (subpath "/opt/homebrew") (subpath "/usr/local")
+      (subpath "/private/tmp") (subpath "/private/var/tmp") (subpath "/private/var/folders")
+      (subpath (string-append (param "OWNER_HOME") "/Library/Caches"))
+      (subpath (string-append (param "OWNER_HOME") "/Library/Python"))
+      (subpath (string-append (param "OWNER_HOME") "/Library/pnpm"))
+      (subpath (string-append (param "OWNER_HOME") "/Library/Developer"))
+      (subpath (string-append (param "OWNER_HOME") "/.npm"))
+      (subpath (string-append (param "OWNER_HOME") "/.cache"))
+      (subpath (string-append (param "OWNER_HOME") "/.local"))
+      (subpath (string-append (param "OWNER_HOME") "/.cargo"))
+      (subpath (string-append (param "OWNER_HOME") "/.rustup"))
+      (subpath (string-append (param "OWNER_HOME") "/.pyenv"))
+      (subpath (string-append (param "OWNER_HOME") "/.nvm"))
+      (subpath (string-append (param "OWNER_HOME") "/.volta"))
+      (subpath (string-append (param "OWNER_HOME") "/.bun"))
+      (subpath (string-append (param "OWNER_HOME") "/.deno"))
+      (subpath (string-append (param "OWNER_HOME") "/.gradle"))
+      (subpath (string-append (param "OWNER_HOME") "/.m2"))
+      (subpath (string-append (param "OWNER_HOME") "/.cocoapods"))
+      (subpath (string-append (param "OWNER_HOME") "/.swiftpm"))
+      (subpath (string-append (param "OWNER_HOME") "/.conda"))
+      (subpath (string-append (param "OWNER_HOME") "/.pnpm-store"))
+      (subpath (string-append (param "OWNER_HOME") "/.yarn"))
+      (subpath (string-append (param "OWNER_HOME") "/go"))))))
+(deny file-write-unlink (literal (param "WORKSPACE")))

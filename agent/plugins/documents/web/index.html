@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>문서 작업실</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ui/tokens.css">
+<link rel="stylesheet" href="/ui/components.css">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <div class="brand" data-icon="doc"></div>
+  <div class="file"><strong id="name">문서 여는 중</strong><small id="meta">로컬 문서 작업실</small></div>
+  <button id="export-pdf" data-icon="save" hidden title="저장된 문서 전체를 PDF로 내보내기 · 참조 표시는 제외" class="ui-btn">PDF 저장</button>
+  <button id="edit" data-icon="pen" disabled class="ui-btn">편집</button>
+  <button id="chat" data-icon="chat" class="primary ui-btn">문서 대화</button>
+</header>
+<main>
+  <section id="viewer">
+    <nav id="toolbar" aria-label="표시 도구" class="ui-toolbar">
+      <button data-tool="move" title="이동" data-icon="cursor" class="active ui-icon-btn"></button>
+      <button data-tool="pen" title="펜" data-icon="pen" class="ui-icon-btn"></button>
+      <button data-tool="high" title="형광펜" data-icon="high" class="ui-icon-btn"></button>
+      <button data-tool="box" title="사각형" data-icon="box" class="ui-icon-btn"></button>
+      <button data-tool="arrow" title="화살표" data-icon="arrow" class="ui-icon-btn"></button>
+      <button data-tool="area" title="영역 강조" data-icon="area" class="ui-icon-btn"></button>
+      <input id="color" type="color" aria-label="표시 색상" title="표시 색상" value="#eb4a45" class="ui-input">
+      <select id="width" title="선 굵기" aria-label="선 굵기" class="ui-input"><option value="2">가는 선</option><option value="4" selected>보통</option><option value="8">굵은 선</option></select>
+      <i></i>
+      <button id="undo" title="실행 취소" data-icon="undo" class="ui-icon-btn"></button>
+      <button id="redo" title="다시 실행" data-icon="redo" class="ui-icon-btn"></button>
+      <button id="clear" title="이 페이지 표시 지우기" data-icon="trash" class="ui-icon-btn"></button>
+      <i></i>
+      <button id="png" title="표시한 페이지를 PNG로 저장" data-icon="save" class="ui-btn">참조 저장</button>
+    </nav>
+    <nav id="editing" aria-label="본문 편집" hidden class="ui-toolbar">
+      <button id="type" class="active ui-btn">글자 편집</button>
+      <div id="align" role="group" aria-label="문단 정렬" hidden>
+        <button data-align="left" aria-label="왼쪽 정렬" title="왼쪽 정렬" class="ui-icon-btn"></button>
+        <button data-align="center" aria-label="가운데 정렬" title="가운데 정렬" class="ui-icon-btn"></button>
+        <button data-align="right" aria-label="오른쪽 정렬" title="오른쪽 정렬" class="ui-icon-btn"></button>
+        <button data-align="justify" aria-label="양쪽 정렬" title="양쪽 정렬" class="ui-icon-btn"></button>
+      </div>
+      <button id="place" aria-pressed="false" hidden class="ui-btn">글자 추가</button>
+      <button id="select-cells" aria-pressed="false" class="ui-btn">셀 선택</button>
+      <button id="merge" disabled class="ui-btn">셀 합치기</button>
+      <span id="instruction">문구를 클릭하거나 드래그해 수정하세요</span>
+      <button id="find" class="ui-btn">본문 찾기</button>
+      <button id="discard" disabled class="ui-btn">변경 취소</button>
+      <button id="commit" class="primary ui-btn" disabled>수정본 저장</button>
+    </nav>
+    <div id="stage" tabindex="0" aria-label="문서 연속 보기"></div>
+    <footer>
+      <button id="prev" title="이전 페이지" data-icon="prev" class="ui-icon-btn"></button>
+      <input id="page" type="number" min="1" value="1" aria-label="페이지 번호" class="ui-input">
+      <span id="count"></span>
+      <button id="next" title="다음 페이지" data-icon="next" class="ui-icon-btn"></button>
+      <i></i>
+      <button id="less" data-icon="minus" title="축소" class="ui-icon-btn"></button><button id="fit" title="너비 맞춤" class="ui-btn">100%</button>
+      <button id="more" data-icon="plus" title="확대" class="ui-icon-btn"></button>
+      <span id="drawing"></span>
+    </footer>
+  </section>
+  <aside hidden>
+    <div class="row title"><strong id="heading">문서 대화</strong><button id="close" title="패널 닫기" data-icon="close" class="ui-icon-btn"></button></div>
+    <div id="assistant">
+      <div id="messages" aria-live="polite">
+        <div class="welcome ui-empty"><div data-icon="chat"></div><h2>문서에서 무엇을 도와드릴까요?</h2><p>내용을 질문하거나 수정할 문구를 알려주세요. 페이지에 그린 표시도 함께 참고합니다.</p></div>
+      </div>
+      <form id="composer" class="ui-card">
+        <div id="attachment" hidden><img id="thumb" alt="현재 표시"><span id="refLabel"></span></div>
+        <textarea id="question" rows="3" maxlength="3000" aria-label="문서 요청" placeholder="질문이나 수정 요청을 입력하세요" class="ui-input"></textarea>
+        <div class="row"><select id="mode" aria-label="대화 모드" class="ui-input"><option value="edit">수정 제안</option><option value="auto">바로 수정</option><option value="read">질문만</option></select>
+        <label class="include"><input type="checkbox" id="include"> 현재 쪽 첨부</label>
+        <button id="send" class="primary ui-btn" title="보내기" data-icon="send" type="submit"></button></div>
+      </form>
+      <small>로컬 모델로 처리 · 원본 유지</small>
+    </div>
+    <div id="editor" hidden>
+      <input type="search" id="search" placeholder="문구 또는 항목 ID 검색" aria-label="편집 대상 검색" class="ui-input">
+      <div id="list"></div>
+      <div class="row"><button id="back" class="ui-btn">이전</button><small id="range"></small><button id="forward" class="ui-btn">다음</button></div>
+      <label for="draft" id="label">수정할 항목을 선택하세요</label>
+      <textarea id="draft" rows="6" maxlength="16000" disabled class="ui-input"></textarea>
+      <button class="primary ui-btn" id="save" disabled>수정본 저장</button>
+    </div>
+    <p id="note"></p>
+  </aside>
+</main>
+<div id="notice" role="status" hidden class="ui-toast"></div>
+<script type="module" src="/app.js"></script>
+</body></html>

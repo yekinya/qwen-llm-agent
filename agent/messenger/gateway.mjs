@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { MessengerSession } from './session.mjs'
 import { TelegramClient, projectInfo } from './telegram-client.mjs'
+import { request as hubRequest } from '../hub/ipc.mjs'
 import { Connections } from './connections.mjs'
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
@@ -88,6 +89,7 @@ export async function serveBridge(session, status = new Map(), onReady = () => {
   return {server, key, port: server.address().port}
 }
 
+export const RELOAD = 75
 async function main() {
   const platforms = ['slack','telegram']
   const session = new MessengerSession(platforms)
@@ -98,10 +100,23 @@ async function main() {
   const workspace=directory<0 ? process.cwd() : args[directory+1].replace(/^~(?=\/|$)/,process.env.HOME)
   const project=projectInfo(workspace)
   const telegram=new TelegramClient(project)
+  // Only the installation project may surface its life inbox, and only to a live grant.
+  const owner=projectInfo(fileURLToPath(new URL('../../',import.meta.url)))
+  let nextNotice=0
+  async function checkInbox(id){
+    if(project.key!==owner.key||Date.now()<nextNotice||(!session.grants.size&&!telegram.socket))return
+    nextNotice=Date.now()+15000
+    try{
+      const {at}=await hubRequest({op:'delivery'},undefined,2000)
+      if(!at||id!==session.id)return
+      await Promise.all([session.hubNotice('slack',at),telegram.request('hub-notice',{session:id,at})])
+    }catch{} // The encrypted inbox remains available when a transport is offline.
+  }
   const auto=process.env.QWEN4_MESSENGER_AUTOSTART==='1'
   const restore=telegram.bound()
   let started = false
   const {server, key, port} = await serveBridge(session, status, id => {
+    void checkInbox(id)
     if (started) return
     started = true
     if (auto) void connections.manage('slack','connect').catch(()=>status.set('slack','연결 실패'))
@@ -113,12 +128,21 @@ async function main() {
   env.QWEN4_MESSENGER_KEY = key
   env.QWEN4_MESSENGER_PORT = String(port)
   const cli = fileURLToPath(new URL('../bin/qwen-local-cli.sh', import.meta.url))
-  const child = spawn(cli, ['--mcp-port', String(port), ...process.argv.slice(2)], {stdio: 'inherit', env})
+  let child
   process.on('SIGINT', () => {}) // The foreground TUI receives terminal Ctrl+C directly.
-  for (const sig of ['SIGTERM', 'SIGHUP']) process.on(sig, () => child.kill(sig))
+  for (const sig of ['SIGTERM', 'SIGHUP']) process.on(sig, () => child?.kill(sig))
   try {
-    const code = await new Promise((resolve, reject) => { child.once('error', reject); child.once('exit', resolve) })
-    process.exitCode = code ?? 1
+    // /reload ends the CLI with RELOAD. The same terminal then starts it again on the
+    // conversation it just left, with freshly loaded code, manuals and settings.
+    const resume = args.some(a => ['-c', '--continue', '-r', '--resume'].includes(a)) ? [] : ['--continue']
+    for (let again = [];;) {
+      child = spawn(cli, ['--mcp-port', String(port), ...args, ...again], {stdio: 'inherit', env})
+      const code = await new Promise((resolve, reject) => { child.once('error', reject); child.once('exit', resolve) })
+      process.exitCode = code ?? 1
+      if (code !== RELOAD) break
+      again = resume
+      started = false
+    }
   } finally {
     telegram.close()
     await connections.close()

@@ -7,6 +7,9 @@ export type JobSpec = {
   id: string
   title: string
   brief: string
+  lane?: string
+  step?: string
+  writes?: string[]
   after?: string[]
   topics?: string[]
   tools?: string[]
@@ -22,6 +25,7 @@ export type Job = {
   depth: number; phase: Phase; detail: string; reported: boolean; thread?: string
   projectChecks?: boolean; testCount?: number; buildPassed?: boolean; runChecks?: boolean
   testStage?: 'red' | 'green'; testEvidence?: TestEvidence; protocolRetries?: number
+  testsObserved?: boolean
   handoffLine?: string; spec: JobSpec; attempt: number; release?: () => void; childrenActive?: boolean; interrupted?: string; handoffOnly?: boolean
 }
 export type ThreadEvent = {

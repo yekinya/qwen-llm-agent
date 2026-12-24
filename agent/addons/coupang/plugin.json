@@ -1,0 +1,7 @@
+{
+  "id": "coupang",
+  "capability": "search",
+  "default": true,
+  "trigger": "쿠팡|coupang",
+  "group": "shop"
+}

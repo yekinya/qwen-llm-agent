@@ -1,6 +1,6 @@
 import { missingProjectPackages, restoreCommand, restoreName } from './projectRestore.js'
 import { candidates, catalogError, catalogOperations, installCommand, normalizeInstallText, type Candidate } from './catalog.js'
-import { catalogChoice, dependencyChoice, selectChoice, sourceChoice, type InstallChoice } from './installChoice.js'
+import { catalogChoice, dependencyChoice, githubRepo, selectChoice, sourceChoice, type InstallChoice } from './installChoice.js'
 import { projectDependencies, type ProjectPackage } from './projectDependencies.js'
 import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -29,6 +29,9 @@ export type Prerequisites = {
   skipped: Set<string>
   ownerSources: Map<string, string>
   skillRequests: Set<string>
+  gitSkills: Set<string>
+  repositories: Map<string,string>
+  rechecked: Set<string>
   selectedCatalog: Map<string, Candidate>
   discoveries: Map<string, Awaited<ReturnType<typeof candidates>>>
   setup?: Setup
@@ -46,6 +49,7 @@ const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'"
 // Pin an explicitly named skill before the model can propose a substitute.
 // Other word orders and languages are handled by the structured main-thread intake.
 export function namedSkills(request: string): string[] {
+  request=withoutCheckout(request)
   const result = []
   for (const hit of request.matchAll(/(?:^|[\s"'‘“`])([a-zA-Z0-9][\w:/-]*(?:[ \t]+[a-zA-Z0-9][\w/-]*){0,5})["'’”`]?(?:이?란|이?라는)?\s*스킬(?:을|를|로|로써|로서)?\s*(?:(?:찾아서?|검색해서?)\s*)?(?:다운\s*받아|다운로드|받아|가져|설치|적용|써|쓰|사용|이용|활용)|(?:install|use|apply|download|fetch)\s+(?:the\s+)?[`"']?([\w:/-]+(?:[ \t]+[\w/-]+){0,3}?)[`"']?\s+skill\b/gi)) {
     result.push(key(hit[1] || hit[2]))
@@ -127,7 +131,11 @@ export function resolveProgram(name: string, root: string, row?: Candidate, deni
 
 // Associate the install verb with its named object. A request to install A
 // and then inspect B does not authorize installing B.
+function withoutCheckout(request:string) {
+  return request.replace(/((?:스킬|skill)(?:을|를|은|는)?\s+)(?:깃|git)\s*(?:체크\s*아웃|checkout|clone)?(?:으로|로)?\s+(?=설치)/gi,'$1')
+}
 export function installRequested(request: string, name: string): boolean {
+  request=withoutCheckout(request)
   if (npmTargets(request).includes(name.replace(/^npm:/, ''))) return true
   const words = name.replace(/^npm:/, '').toLowerCase().split(/[\s/_-]+/).filter(Boolean)
   if (!words.length) return false
@@ -145,7 +153,7 @@ export function installRequested(request: string, name: string): boolean {
 }
 
 export function emptyPlan(input: Intake): Prerequisites {
-  return {input, skills: [], evidence: [], tried: new Set(), confirmed: new Set(), approvedDependencies: new Set(), skipped: new Set(), ownerSources: new Map(), skillRequests: new Set(), selectedCatalog: new Map(), discoveries:new Map()}
+  return {input, skills: [], evidence: [], tried: new Set(), confirmed: new Set(), approvedDependencies: new Set(), skipped: new Set(), ownerSources: new Map(), skillRequests: new Set(), gitSkills:new Set(), repositories:new Map(), rechecked:new Set(), selectedCatalog: new Map(), discoveries:new Map()}
 }
 
 // A transliterated name is a search hint only. A model-supplied ID is not
@@ -163,7 +171,13 @@ export async function inspectPlan(plan: Prerequisites, request: string, ctx: Too
   const root = realpathSync(process.env.QWEN4_WORKSPACE!)
   const {toolPermissionContext: permissions, mcp} = ctx.getAppState()
   const available = ctx.options.tools
-  if (plan.refresh) clearCommandsCache()
+  if (plan.refresh) {
+    clearCommandsCache()
+    // An owner answer also sets refresh. Only invalidate the installed
+    // target's local miss, never repeat a remote search after a prompt.
+    if (plan.setup && plan.tried.has(plan.setup.name))
+      plan.discoveries.delete('skill/local/'+plan.setup.name)
+  }
   plan.refresh = false
   plan.choice = undefined
   plan.setup = undefined
@@ -183,32 +197,38 @@ export async function inspectPlan(plan: Prerequisites, request: string, ctx: Too
   let pending: InstallChoice | undefined
   const installs: Setup[] = []
   const unresolved = (name: string, reason: string, localSource = false, canDiscover = localSource) => {
-    pending ??= sourceChoice(name, reason, localSource, canDiscover)
+    pending ??= sourceChoice(name, reason, localSource, canDiscover, localSource && !installRequested(request, name))
   }
-  const lookup = async (name: string, scope: string) => {
-    const cacheKey = scope + '/' + name
+  const lookup = async (name: string, scope: string, method?:string) => {
+    const cacheKey = [scope,method,name].filter(Boolean).join('/')
     let result = plan.discoveries.get(cacheKey)
     if (!result) {
-      try { result = await candidates(name, [scope], ctx.abortController.signal) }
+      try { result = await candidates(name, method?[scope,method]:[scope], ctx.abortController.signal) }
       catch (err) { result = {rows:[], selected:null, warnings:[catalogError(err)]} }
       plan.discoveries.set(cacheKey, result)
     }
     return result
   }
-  const selectFromCatalog = async (name: string, scope: string, selectionKey: string, alias?: string) => {
+  const selectFromCatalog = async (name: string, scope: string, selectionKey: string, alias?: string,
+    git?:{repo?:string; alternatives:Candidate[]; confirm:boolean}) => {
     const saved = plan.selectedCatalog.get(selectionKey)
     if (saved) return saved
-    const result = await lookup(name, scope)
+    const result = await lookup(git?.repo?git.repo+'#'+name:name, scope, git?'git':undefined)
     const rows = scope === 'npm' ? result.rows.filter(r => r.name === name && r.kind === 'npm') :
       scope === 'skill' ? result.rows.filter(r => r.kind === 'skill' && r.name === name) : result.rows
-    const row = alias || (scope === 'skill' && rows.length !== 1) ? undefined : rows.find(r => r.id === result.selected)
+    const row = alias || git?.confirm || (scope === 'skill' && rows.length !== 1) ? undefined : rows.find(r => r.id === result.selected)
     if (row) {
       plan.selectedCatalog.set(selectionKey, row)
       plan.evidence.push(name + ' 카탈로그 확인 · ' + row.display)
     } else if (rows.length) {
       pending ??= catalogChoice(alias ? alias + ' → ' + name : name, selectionKey, rows, Boolean(alias))
+    } else if (git?.alternatives.length) {
+      pending ??= catalogChoice(name,selectionKey,git.alternatives,false,true)
     } else {
-      unresolved(name, ['카탈로그에서 설치할 원본을 확인하지 못했습니다.', ...result.warnings.slice(0,2)].join('\n'), scope === 'skill', false)
+      const warnings=result.warnings.filter(w=>scope!=='skill'||!w.startsWith('웹 검색 참고 링크')).slice(0,2)
+      const message=[git?.repo?git.repo+'에서 이름이 일치하는 SKILL.md를 확인하지 못했습니다.':'카탈로그에서 설치할 원본을 확인하지 못했습니다.', ...warnings].join('\n')
+      if(scope==='skill'&&plan.rechecked.has(name))blockers.push('오너 조치 · '+name+' · '+message+' 검증 가능한 저장소 URL이나 새 로컬 원본이 필요합니다.')
+      else unresolved(name, message, scope === 'skill', false)
     }
     return row
   }
@@ -226,6 +246,7 @@ export async function inspectPlan(plan: Prerequisites, request: string, ctx: Too
     plan.confirmed.add(name)
   }
   for (const name of skills) {
+    if (plan.skipped.has(name)) { plan.evidence.push('스킬 ' + name + ' 생략 · 설치 없이 진행'); continue }
     let selected = plan.selectedCatalog.get(name)
     const wanted = selected?.name ?? name
     const matches = commands.filter(c => key(c.name) === wanted || c.aliases?.some(a => key(a) === wanted))
@@ -242,7 +263,30 @@ export async function inspectPlan(plan: Prerequisites, request: string, ctx: Too
     plan.evidence.push('스킬 ' + name + ' 미등록')
     if (plan.skipped.has(name)) continue
     const requested = plan.skillRequests.has(name) || installRequested(request, name)
-    if (!ownerSource && !requested && !spoken) { unresolved(name, '미등록 스킬입니다. 외부 설치를 원하면 검색 후 설치를 선택하세요.', true); continue }
+    const repo=plan.repositories.get(name)??(source?githubRepo(source):undefined)
+    const git=Boolean(repo||plan.gitSkills.has(name)||(!source&&skills.length===1&&
+      (requested||/^(?:깃|git)\s*(?:체크\s*아웃|checkout|clone)\s*설치[.!]?$/i.test(request.trim()))&&
+      /(?:깃|git)\s*(?:체크\s*아웃|checkout|clone|skill|(?:으로|로)\s*설치)/i.test(request)))
+    if(!selected&&(!source||repo)&&process.env.QWEN4_AGENT_DIR){
+      const local=await lookup(name,'skill','local')
+      const rows=local.rows.filter(r=>r.local&&r.kind==='skill'&&r.name===name)
+      if(rows.length)plan.evidence.push('로컬 스킬 확인 · '+rows.map(r=>r.origin).join(', '))
+      if(local.warnings.length)plan.evidence.push('로컬 스킬 확인 · '+local.warnings[0])
+      if(git){
+        // A checkout request must never be silently downgraded to copying a folder.
+        plan.gitSkills.add(name)
+        selected=await selectFromCatalog(name,'skill',name,spoken,{repo,alternatives:rows,confirm:!requested})
+        if(!selected)continue
+      }else if(rows.length){
+        if(!requested||spoken||rows.length!==1){
+          pending??=catalogChoice(spoken?spoken+' → '+name:name,name,rows,Boolean(spoken))
+          continue
+        }
+        selected=rows[0]
+        plan.selectedCatalog.set(name,selected!)
+      }
+    }
+    if (!selected && !ownerSource && !requested && !spoken) { unresolved(name, '미등록 스킬입니다. 외부 설치를 원하면 검색 후 설치를 선택하세요.', true); continue }
     if (requested && !selected && (!source || /^https?:/.test(source)) && installer && available.some(t=>t.name===installer)) {
       installs.push({name, tool: installer, input: {name}})
       continue
@@ -262,7 +306,7 @@ export async function inspectPlan(plan: Prerequisites, request: string, ctx: Too
     try {
       const path = realpathSync(resolve(root, source))
       if (!inside(root, path) || !statSync(join(path, 'SKILL.md')).isFile()) throw Error()
-      const script = join(process.env.QWEN4_AGENT_DIR!, 'install-skill.py')
+      const script = join(process.env.QWEN4_AGENT_DIR!, 'catalog/install-skill.py')
       installs.push({name, tool: 'Bash', input: {command: ['/usr/bin/python3', '-IB', script, name, path].map(quote).join(' ')}})
     } catch { unresolved(name, '프로젝트 안에서 해당 SKILL.md를 찾을 수 없습니다.', true) }
   }

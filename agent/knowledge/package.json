@@ -1,0 +1,13 @@
+{
+  "name": "qwen-local-knowledge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@huggingface/tokenizers": "0.2.0",
+    "onnxruntime-node": "1.31.1",
+    "parse5": "7.3.0",
+    "sqlite-vec": "0.1.9",
+    "yaml": "2.8.3"
+  }
+}

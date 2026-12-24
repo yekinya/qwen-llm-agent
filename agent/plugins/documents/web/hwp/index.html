@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>한글 문서</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="stylesheet" href="/ui/tokens.css">
+<link rel="stylesheet" href="/ui/components.css">
+<link rel="stylesheet" href="/hwp/app.css">
+</head>
+<body data-mode="read">
+<header>
+  <div class="doc"><strong id="name">문서 여는 중</strong><small id="state">편집기 준비 중</small></div>
+  <nav id="marking" hidden aria-label="표시 도구" class="ui-toolbar">
+    <button data-tool="circle" class="active ui-icon-btn" title="동그라미">◯</button>
+    <button data-tool="box" title="사각형" class="ui-icon-btn">▢</button>
+    <button data-tool="arrow" title="화살표" class="ui-icon-btn">↗</button>
+    <button data-tool="pen" title="펜" class="ui-icon-btn">✎</button>
+    <button data-tool="high" title="형광펜" class="ui-icon-btn">▬</button>
+    <i></i>
+    <button data-color="#e5484d" class="swatch active ui-icon-btn" style="--c:#e5484d" title="빨강"></button>
+    <button data-color="#0b7cff" class="swatch ui-icon-btn" style="--c:#0b7cff" title="파랑"></button>
+    <button data-color="#16a34a" class="swatch ui-icon-btn" style="--c:#16a34a" title="초록"></button>
+    <button data-color="#f5b400" class="swatch ui-icon-btn" style="--c:#f5b400" title="노랑"></button>
+    <select data-width title="굵기" aria-label="굵기" class="ui-input"><option value="2">가늘게</option><option value="4" selected>보통</option><option value="7">굵게</option></select>
+    <i></i>
+    <button data-act="undo" title="마지막 표시 지우기" class="ui-icon-btn">↶</button>
+    <button data-act="clear" title="표시 모두 지우기" class="ui-btn">지우기</button>
+    <button data-act="capture" title="지금 화면을 표시와 함께 첨부" class="ui-btn">화면 첨부</button>
+    <button data-act="done" title="표시 끝내기" class="ui-btn">완료</button>
+  </nav>
+  <div class="modes ui-segment" role="group" aria-label="작업 방식">
+    <button id="mode-read" aria-pressed="true" title="읽기 전용 · AI와 표시로 작업">보기</button>
+    <button id="mode-edit" aria-pressed="false" title="오피스 도구로 직접 편집 (AI도 그대로)">편집</button>
+    <button id="mode-focus" aria-pressed="false" title="내용만 먼저 정리한 뒤 원본 모양 그대로 한 번에 반영">집중 편집</button>
+  </div>
+  <div class="actions">
+    <button id="mark" aria-pressed="false" title="화면에 표시하고 캡처해 AI에 첨부" class="ui-btn">표시</button>
+    <button id="versions" title="이 문서의 버전과 작업 기록" class="ui-btn">기록</button>
+    <button id="export-pdf" disabled title="지금 화면의 내용을 PDF로 저장하고 열기 (원본 유지)" class="ui-btn">PDF</button>
+    <button id="save" disabled title="Cmd/Ctrl+S · 새 버전으로 저장 (원본과 이전 버전은 문서 폴더에 보관)" class="ui-btn">저장</button>
+    <button id="ai" class="ui-btn" aria-pressed="true" title="AI 패널 열기·닫기">AI</button>
+  </div>
+</header>
+<main>
+  <section id="stage">
+    <div id="editor"></div>
+  </section>
+  <section id="focus" hidden aria-label="집중 편집">
+    <div class="focus-bar">
+      <div><strong>집중 편집</strong><small id="focus-state">내용만 고칩니다. 모양은 원본을 그대로 따릅니다.</small></div>
+      <label class="raw"><input type="checkbox" id="focus-raw"> 원문(Markdown)</label>
+      <button id="focus-cancel" class="ui-btn">닫기</button>
+      <button id="focus-apply" class="primary ui-btn" disabled>원본에 반영</button>
+    </div>
+    <div id="focus-blocks" class="focus-blocks"></div>
+    <textarea id="focus-text" class="focus-text ui-input" hidden spellcheck="false" aria-label="문서 내용 Markdown"></textarea>
+  </section>
+  <aside id="history" hidden aria-label="버전 기록">
+    <div class="history-head"><strong>버전 기록</strong><button id="history-close" title="닫기" class="ui-icon-btn">×</button></div>
+    <p id="history-folder" class="history-folder"></p>
+    <ol id="history-list"></ol>
+  </aside>
+  <aside id="gate" aria-label="AI 대화"></aside>
+</main>
+<div id="notice" role="status" hidden class="ui-toast"></div>
+<script type="module" src="/hwp/app.js"></script>
+</body>
+</html>
