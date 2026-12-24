@@ -59,7 +59,7 @@ qwen
 
 로컬 연결부는 [providerConfig.ts](openclaude/src/services/api/providerConfig.ts)와 [openaiShim.ts](openclaude/src/services/api/openaiShim.ts)에 있습니다. Qwen4 프로필은 본 요청과 보조 모델 요청을 같은 로컬 서버의 `qwen4`로 보냅니다. 어댑터는 원래 도구 호출 형식과 추론 서버의 OpenAI 호환 JSON 형식을 양방향 변환합니다. 도구의 필수 인자와 선택 인자를 유지하고, 여섯 도구의 설명을 짧게 보내 코드와 테스트 결과가 들어갈 공간을 확보했습니다.
 
-서버의 기본 대화 한도는 500,000토큰입니다. 일반 출력은 기본 8,192토큰, 자동·수동 요약 출력은 세션 컨텍스트의 10%인 최대 50,000토큰입니다. 긴 입력은 처리 시간과 메모리 사용량을 늘릴 수 있습니다. 실행기는 시작할 때 서버에서 실제 한도를 읽습니다. 기존 CLI에서는 종료 후 같은 프로젝트에서 `qwen --continue`로 다시 열고 `/options`로 확인하세요. [대화 크기 계산](openclaude/src/utils/context.ts) · [자동 요약 시점](openclaude/src/services/compact/autoCompact.ts)
+서버의 기본 대화 한도는 500,000토큰입니다. 일반 출력은 기본 81,920토큰, 자동·수동 요약 출력은 세션 컨텍스트의 10%인 최대 50,000토큰입니다. 로컬 Qwen의 자동 출력 한도는 세션 컨텍스트의 ¼과 81,920 중 작은 값입니다. 기본 입력 예산은 418,080토큰이며 자동 요약은 376,272토큰부터 준비하고 415,080토큰에서 기다립니다. 긴 입력은 처리 시간과 메모리 사용량을 늘릴 수 있습니다. 실행기는 시작할 때 서버에서 실제 한도를 읽습니다. 기존 CLI에서는 종료 후 같은 프로젝트에서 `qwen --continue`로 다시 열고 `/options`로 확인하세요. [대화 크기 계산](openclaude/src/utils/context.ts) · [자동 요약 시점](openclaude/src/services/compact/autoCompact.ts)
 
 소스를 수정한 뒤에는 다음 명령으로 다시 빌드하세요.
 

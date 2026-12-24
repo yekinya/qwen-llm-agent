@@ -139,7 +139,7 @@ test('500k summary uses up to ten percent, stays within remaining space and leav
   ])
   assert.equal(summary.max_completion_tokens,50000)
   assert.equal(summary.reasoning_effort,'none')
-  assert.equal(normal.max_completion_tokens,8192)
+  assert.equal(normal.max_completion_tokens,81920)
   assert.equal(normal.reasoning_effort,'xhigh')
   assert.equal(full.max_completion_tokens,25000)
 })
@@ -161,4 +161,40 @@ test('a simultaneous Splash summary disables only its own reasoning', async t =>
   assert.equal(summary.thinking_token_budget, undefined)
   assert.equal(main.reasoning_effort, 'xhigh')
   assert.equal(main.thinking_token_budget, 2048)
+})
+
+test('large managed windows reserve up to 81920, retaining fast mode, small windows and custom profiles', t => {
+  const env = session(t)
+  for (const engine of ['splash','llama','openai-local']) {
+    env.QWEN4_ENGINE = engine
+    env.QWEN4_RUNTIME = '{}'
+    initializeModelOptions(500000, env.QWEN4_STATE_DIR, env)
+    if (engine === 'openai-local') {
+      assert.equal(env.CLAUDE_CODE_MAX_OUTPUT_TOKENS, '8192')
+      continue
+    }
+    const command = arg => modelOptionsCommand('options',arg,env)
+    assert.match(command(''), /입력 418,080.*출력 81,920/)
+    modelOptionsCommand('fast','',env)
+    assert.equal(env.CLAUDE_CODE_MAX_OUTPUT_TOKENS, '4096')
+    modelOptionsCommand('deep','',env)
+    assert.equal(env.CLAUDE_CODE_MAX_OUTPUT_TOKENS, '81920')
+    assert.match(command('context 65536'), /출력 16,384/)
+    assert.match(command('context auto'), /출력 81,920/)
+    assert.match(command('output 16384'), /출력 16,384/)
+    assert.match(command('output auto'), /출력 81,920/)
+  }
+})
+
+test('a saved input budget survives the increase in automatic output size', t => {
+  const env = session(t)
+  env.QWEN4_ENGINE = 'splash'
+  initializeModelOptions(500000, env.QWEN4_STATE_DIR, env)
+  modelOptionsCommand('options','input 450000',env)
+  modelOptionsCommand('options','save',env)
+  initializeModelOptions(500000, env.QWEN4_STATE_DIR, env)
+  assert.equal(env.QWEN4_MODEL_INPUT_LIMIT,'450000')
+  assert.equal(env.CLAUDE_CODE_MAX_OUTPUT_TOKENS,'50000')
+  assert.match(modelOptionsCommand('options','output 81920',env),/모델 설정/)
+  assert.match(modelOptionsCommand('options','input auto',env),/출력 81,920/)
 })
